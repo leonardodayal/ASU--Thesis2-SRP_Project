@@ -288,3 +288,24 @@ local renders. The final pressure field shows the sharp packet drop; velocity
 magnitude shows eight downstream jets and slower wakes. The ignored local copy
 is `paraview_data/g3_ellipse_t3`, and provenance/checksums are recorded in
 `G3_VISUALIZATION_MANIFEST.md`. Preserve an external or backed-up copy.
+
+### Advisor-requested x-normal velocity cuts
+
+`render_advisor_xcuts.py` reproducibly renders the final G3 state on five
+x-normal planes: `x = 1.90`, `1.97`, `2.00`, `2.03`, and `2.10`. These sample
+the flow immediately before, at the start, middle, end, and immediately after
+the `1.97-2.03` stick slab. It writes separate `velocity_x` and `velocity_y`
+image sets with identical framing, one shared scale for all x-velocity plots,
+and a symmetric shared scale for all y-velocity plots.
+
+From the study directory, run:
+
+```sh
+/Applications/ParaView-6.1.1.app/Contents/bin/pvpython \
+  render_advisor_xcuts.py \
+  paraview_data/g3_ellipse_t3/ensight/srp_channel/nga.case \
+  paraview_data/g3_ellipse_t3/advisor_xcuts
+```
+
+The local field data and rendered images remain Git-ignored because they are
+generated artifacts. The rendering script and this invocation are tracked.

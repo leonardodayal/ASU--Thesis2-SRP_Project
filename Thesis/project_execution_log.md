@@ -77,6 +77,7 @@ This is the concise thesis-ready record of major implementation steps, verified 
 - G1/G2/G3 net drops were `223.512215474`, `286.715485141`, and `280.380090557`. The sign reversal makes standard monotonic GCI invalid. The calculator correctly rejected the oscillatory sequence.
 - At the November 23 advisor meeting, G4 was paused in favor of G3 flow-field inspection. Production history showed that `t*=3` is sufficient for visualization (`0.000293%` pressure and `0.127%` transverse-velocity-maximum difference from the mature state). Job `2314557` completed on 64 cores in `32:58:22` and produced a verified 1.6 GB two-state dataset. It was copied locally and rendered; the 128-core hedge was cancelled after `1:03:02`.
 - The G3 renders show eight distinct ellipses, continuous retaining mesh and separator walls, a sharp pressure drop across the packet, and eight downstream high-speed jets separated by slower wakes. No obvious asymmetry or field corruption is visible.
+- On November 25, Marcus requested five x-normal cuts before, at the start, middle, end, and after the sticks. Final-time contours were generated at `x = 1.90`, `1.97`, `2.00`, `2.03`, and `2.10` for both `u_x` and `u_y`. All ten images passed visual inspection and use identical framing, a shared `u_x` range of `[-2.51143e-9, 4.14930]`, and a symmetric `u_y` range of `[-1.00272, 1.00272]`.
 
 ## Problems and resolutions
 
@@ -96,6 +97,7 @@ This is the concise thesis-ready record of major implementation steps, verified 
 | The 64-core G3 visualization temporarily projected beyond its allocation | Mature 3D output was at risk | Submitted hedge `2356718`; the original rate recovered and completed, then the hedge was cancelled |
 | Highest-fidelity G3 production disabled spatial output | Monitors survived, but flow-field inspection required a full rerun | Added a project rule requiring mature 3D fields and durable off-scratch preservation for each new highest-fidelity milestone |
 | G1-G3 net pressure sequence was oscillatory | Standard monotonic GCI was mathematically invalid | Calculator rejected the sequence; advisor decision on G4 or alternative uncertainty treatment is pending |
+| Interactive ParaView slice widgets repeatedly exhausted the macOS OpenGL texture path | GUI warnings accumulated and ParaView became unstable | Generated the advisor cuts non-interactively with `pvpython`, disabled scalar interpolation, and visually verified all outputs |
 | SSH control sockets became stale or were created from inside Sol | Remote monitoring temporarily failed | Removed stale local socket and created the multiplexed connection from the Mac |
 
 ## Current interpretation and limitations
