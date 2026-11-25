@@ -292,11 +292,12 @@ is `paraview_data/g3_ellipse_t3`, and provenance/checksums are recorded in
 ### Advisor-requested x-normal velocity cuts
 
 `render_advisor_xcuts.py` reproducibly renders the final G3 state on five
-x-normal planes: `x = 1.90`, `1.97`, `2.00`, `2.03`, and `2.10`. These sample
-the flow immediately before, at the start, middle, end, and immediately after
-the `1.97-2.03` stick slab. It writes separate `velocity_x` and `velocity_y`
-image sets with identical framing, one shared scale for all x-velocity plots,
-and a symmetric shared scale for all y-velocity plots.
+x-normal planes: `x = 1.00`, `1.97`, `2.00`, `2.03`, and `3.00`. The outer
+planes match the upstream and downstream pressure-sampling locations; the
+inner three sample the start, middle, and end of the `1.97-2.03` stick slab.
+It writes separate `velocity_x` and `velocity_y` image sets with identical
+framing, one shared scale for all x-velocity plots, and a symmetric shared
+scale for all y-velocity plots.
 
 From the study directory, run:
 

@@ -24,11 +24,11 @@ from vtk.util.numpy_support import vtk_to_numpy
 
 
 CUTS = (
-    ("before", 1.90),
+    ("upstream", 1.00),
     ("start", 1.97),
     ("middle", 2.00),
     ("end", 2.03),
-    ("after", 2.10),
+    ("downstream", 3.00),
 )
 
 
