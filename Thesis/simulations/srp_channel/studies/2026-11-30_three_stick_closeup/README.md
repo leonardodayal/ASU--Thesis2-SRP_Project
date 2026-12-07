@@ -157,3 +157,5 @@ Results (t*=0.75-1, G1; all three pass `check_ellipse_horizon.py`, Slurm FAILED 
 | Seal 0.005 `3358334`/`3358335` | 333.16 | +25.4% | 0% (rows solid) | 1.82 | 0.64 |
 
 Ergun barely changes the tip flow; most of its +9.7% is the inertial term at the operating speed (at 0.2 m/s the refit line is 7% above the Darcy-only line). The seal closes the tip rows and raises the drop by a quarter, but jets of about 1.8 remain, because an elliptical stick still passes more flow near its thin ends and that flow merges behind each wall. The jets are therefore mainly set by the stick cross-section shape, and the pressure drop is sensitive to the seal geometry. Comparison image: ignored `paraview_data/renders/g1_tipjet_sensitivity_xy_t1.png`; fields in ignored `paraview_data/g1_sens_*` (49/48/23 MB) and Sol scratch.
+
+**Permeability sweep:** `input.sens.g1.perm{10,100,1000}.active` (`submit_permeability_sweep.sh`) scale alpha by 10, 100 and 1000 with everything else as the GCI G1 input; submitted 2026-12-07 as `3368769`, `3368770`, `3368771`. Hypothetical cases to show how the jet strength depends on stick resistance.
