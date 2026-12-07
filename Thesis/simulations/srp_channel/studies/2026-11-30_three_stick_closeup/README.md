@@ -94,7 +94,7 @@ These apply to runs built after commit `bcc19be`. The two comparison jobs above 
 | `3348298` (fix 1 only) | — | — | 181.0 | 32.8 |
 | `3348774` (all fixes) | 0.0% | 31% at u 2.5, chi 0.61 | 227.6 | 68.5 |
 
-The walls now block flow. The remaining bypass is in the one-cell rows beside each wall: within one cell the open corners between a stick tip and the wall connect across the sheet, which the resolved geometry does not allow. Solid cells roughly double the HYPRE iteration count.
+The walls now block flow. Solid cells roughly double the HYPRE iteration count. A junction fix (full porous resistance in cells where a stick tip meets a wall) was implemented and tested locally on 2026-12-07, then rejected. Smeared porosity already sums the stick chord in series along each cell row, and with the true wall fraction the G1-G3 tip rows come out at about 0.75 of the exact point-contact conductance; the fix lowered this to 0.62-0.74 and also over-resisted 672 interior eight-stick cells. High flow at the tips is largely physical for an idealised ellipse touching a wall at a point (the chord goes to zero). The remaining numerical error is the fluid fraction in wall cut cells: on G1 the sharp reconstruction gives VF 0.94-0.95 where about 28% of the cell is wall (true VF about 0.72), which raises the junction-row conductance by roughly 1.4-1.9x. Candidate next fix: exact rectangle-overlap fluid fraction in separator cut cells. Rejected patch kept outside the repo.
 
 ## Durable data
 
