@@ -100,6 +100,29 @@ The walls now block flow. Solid cells roughly double the HYPRE iteration count. 
 
 In cells cut by a separator or closure, `geometry.f90` now sets VF to 1 minus the exact rectangle-overlap fraction, replacing NGA2's sharp reconstruction there. HYPRE builds still make cells whose centre lies inside a wall fully solid. On G1 the junction cell next to each stick tip goes from VF 0.939 to the exact 0.731, and its porous weighting from 0.62 to 0.80. Local initialization checks match the analytic overlap to 1e-5; all cells away from separators are unchanged. Not yet run on Sol.
 
+## Close-up GCI set — prepared 2026-12-07
+
+Inputs `input.gci.g{1,2,3}.{active,control}` define the three-grid set (G1 `192x48x48`, G2 `384x96x96`, G3 `768x192x192`, refinement ratio 2). Every grid models the same geometry: separators 0.02 and closures 0.01 are resolved without the minimum-thickness floor on all three grids (G1 `1.1*dy = 0.0086`), the mesh skin is a fixed `0.0078125`, and HYPRE builds make centre-inside wall cells solid with exact fluid fractions elsewhere. Active and control differ only in permeability; active runs write final 3D fields.
+
+The horizon is `t*=1` (10,000 steps), with the GCI quantity averaged over `t*=0.75-1`. This replaces the earlier `t*=4` plan because G3 at `t*=4` is estimated at 190-210 h on 128 ranks, beyond Sol's 7-day limit, and the driver cannot restart. Justification: G2 `3027107` reported a sample drop of 243.596 at `t*=0.25` against a 243.635 mean over `t*=3-4`. Each pair must still pass `check_ellipse_horizon.py --final-time 1` (final-quarter range within 1%).
+
+Submit only after G2 `3349306` (pressure fix) and the G1 exact-fraction smoke pass. Then, on Sol from this directory:
+
+```sh
+./submit_gci_set.sh
+```
+
+This submits the six jobs (G1: 16 ranks, 8 h; G2: 64 ranks, 2 days; G3: 2 nodes/128 ranks, 5 days). Estimated run times are about 1.5 h, 14 h, and 50 h. All jobs copy the Sol checkout when they start, so do not pull new code until every job has started compiling. G3 may fail the startup divergence gate at `1e-10`, as the older G3 timing runs did at step 1; judge it on the evolved fields. Evaluate with:
+
+```sh
+python3 -I ../2026-11-11_eight_stick_gci/check_ellipse_horizon.py <g*-active> <g*-control> --final-time 1
+python3 -I ../2026-11-11_eight_stick_gci/calculate_ellipse_gci.py \
+  --g1-active ... --g1-control ... --g2-active ... --g2-control ... \
+  --g3-active ... --g3-control ... --window-start 0.75 --final-time 1
+```
+
+The GCI calculator refuses the set if the runs' `separator_audit.csv` heights differ. Copy each active run's final fields to durable storage after verification.
+
 ## Durable data
 
 Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.

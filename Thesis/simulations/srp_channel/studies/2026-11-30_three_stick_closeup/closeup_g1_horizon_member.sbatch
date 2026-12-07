@@ -17,7 +17,7 @@ member="${1:?usage: sbatch closeup_g1_horizon_member.sbatch active|control}"
 grid="${2:-g1}"
 input_name="${3:-input.${grid}.horizon.${member}}"
 expected_steps="${4:-40000}"
-case "$grid" in g1|g2) ;; *) echo "grid must be g1 or g2" >&2; exit 2 ;; esac
+case "$grid" in g1|g2|g3) ;; *) echo "grid must be g1, g2 or g3" >&2; exit 2 ;; esac
 case "$member" in
   active|control) ;;
   *) echo "member must be active or control" >&2; exit 2 ;;
