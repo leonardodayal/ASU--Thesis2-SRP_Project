@@ -76,6 +76,8 @@ Pass criterion for fix 1: on G2 the `cut, VF<=0.5` flux falls well below 10% and
 
 Result (`3348297`): the `cut, VF<=0.5` flux fell from 10.1% to 7.8% (mean u 1.62 to 1.24, chi 0 to 0.79) and the sample drop rose from 243.60 to 249.97 at step 2500. This only partly meets the criterion, because the sharp-IB fluid fraction in those cells is still wrong; see the solid-wall and exact-fraction sections below. Pressure-gate misses were unchanged (929 against 871), as expected for a mask-only change.
 
+Result (`3348298`, G1 to t*=4): the t*=3-4 sample drop is 181.60 against 179.66 for `2887304` (+1.1%), flat from t*=1 onward. At x≈2 the flux split barely moves: solid-free divider cells (VF<=0.5) 4.6%, wall-edge rows (0.5<VF<1) 41.0% against 41.5% (chi 0.44 to 0.46), porous interior 54.4%. On G1 the bypass is through unresolved walls and overestimated wall-edge VF, which fix 1 does not touch. Like `2887304` it failed only the strict pressure gate (5586 misses against 5219).
+
 ## Review fixes — 2026-12-07
 
 These apply to runs built after commit `bcc19be`. The two comparison jobs above (`3348297`, `3348298`) were built from `bcc19be` and do not include them.

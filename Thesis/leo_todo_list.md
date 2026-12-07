@@ -4,7 +4,7 @@
 
 - **Review-fix smoke passed (3348774); G2 smoke `3349306` running:** Walls block flow and G1 passes all gates. The 31% tip-row flow is largely physical for point-contact ellipses; the numerical part is the sharp-IB fluid fraction in wall cut cells (0.94 vs about 0.72 on G1). Decide whether to compute exact wall-overlap VF there, and whether the real stick-seal contact should be modelled with finite width. Junction chi=1 fix tested and rejected.
 
-- **Cut-cell comparison running:** G2 `3348297` (t*=0.25) and G1 `3348298` (t*=4) submitted 2026-12-07. When they finish, copy the run folders to `paraview_data/` and run `measure_separator_flux.py` against `3027107` / `2887304`. Fix 2 (G1 walls not solid) is still needed.
+- **Cut-cell comparison done (2026-12-07):** G2 `3348297` and G1 `3348298` both finished; fix 1 alone is only partly effective on G2 (slot flux 10.1% to 7.8%) and nearly ineffective on G1 (drop +1.1%, wall-edge flux 41.5% to 41.0%). Superseded by the solid-wall and exact-fraction fixes now in the GCI set.
 
 - **Separator-jet cause measured (2026-12-07):** The jets are a cut-cell artifact, not leakage through solid walls. On G2 the wall-edge cut cells (VF<0.5) get no porous resistance and carry 10% of the flow. On G1 no divider cell is solid (min VF 0.26). Fix the chi_p rule for cut cells, make walls resolve to zero-VF cells, then re-run G1 before trusting pressure drops or GCI.
 
