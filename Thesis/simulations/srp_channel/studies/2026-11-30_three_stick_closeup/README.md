@@ -132,3 +132,7 @@ Preconditions met on 2026-12-07: G2 `3349306` (0 residual misses, all flow throu
 ## Durable data
 
 Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.
+
+### GCI G1 pair result — 2026-12-07
+
+`3351850`/`3351853` passed `check_ellipse_horizon.py --final-time 1`: net drop 265.696 over t*=0.75-1 (active 268.208, control 2.512), 0% range in the window. Both Slurm jobs are marked FAILED by the strict 1e-10 residual gate only (45 late misses active, 2026 control, max `4.25e-10`), while divergence after t*=0.01 stayed at or below `1.6e-12`.

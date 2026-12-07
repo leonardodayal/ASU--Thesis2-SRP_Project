@@ -1,6 +1,6 @@
 # To-Do List (Leonardo Dayal)
 
-- **Close-up GCI set running:** jobs `3351850`-`3351855` (G1/G2/G3 active, then control; t*=1) submitted 2026-12-07 after both review-fix tests passed. Do not pull on Sol until all six have started compiling. Then check each pair (`--final-time 1`), compute the GCI (`--window-start 0.75 --final-time 1`), and archive the active fields.
+- **Close-up GCI set running:** jobs `3351850`-`3351855` (G1/G2/G3 active, then control; t*=1) submitted 2026-12-07 after both review-fix tests passed. Do not pull on Sol until all six have started compiling. G1 pair passed the check (net drop 265.70; Slurm FAILED label from the strict residual gate only). Then check the G2/G3 pairs (`--final-time 1`), compute the GCI (`--window-start 0.75 --final-time 1`), and archive the active fields.
 
 - **Review-fix smoke passed (3348774); G2 smoke `3349306` running:** Walls block flow and G1 passes all gates. The 31% tip-row flow is largely physical for point-contact ellipses; the numerical part is the sharp-IB fluid fraction in wall cut cells (0.94 vs about 0.72 on G1). Decide whether to compute exact wall-overlap VF there, and whether the real stick-seal contact should be modelled with finite width. Junction chi=1 fix tested and rejected.
 
