@@ -27,7 +27,7 @@ contains
       integer :: i,j,k,l,m,nx,ny,nz,npad,n_rods,n_sheets,iunit
       real(WP) :: Lx,Ly,Lz,x_origin,dy,dz,Ly_grid,Lz_grid
       real(WP) :: rod_diameter,rod_thickness,rod_span,sheet_x,stack_center_x,sheet_spacing
-      real(WP) :: separator_thickness,separator_depth,separator_y,divider_gib
+      real(WP) :: separator_thickness,separator_depth,separator_y,divider_gib,seal_overlap
       real(WP) :: divider_ylo,divider_yhi,divider_height,requested_height
       character(len=32) :: porous_geometry,lateral_boundary
       logical :: y_periodic,z_periodic
@@ -132,6 +132,12 @@ contains
             if (n_rods.lt.2) error stop 'Separator walls require at least two rods'
             if (separator_depth.le.0.0_WP) &
             &  error stop 'Separator wall depth must be positive'
+            ! Optional seal width: extend every divider and closure this far
+            ! into each adjacent rod, so a stick meets its seal over a finite
+            ! chord instead of at a point.  Zero preserves earlier inputs.
+            call param_read('Separator seal overlap',seal_overlap,default=0.0_WP)
+            if (seal_overlap.lt.0.0_WP.or.seal_overlap.ge.0.5_WP*rod_diameter) &
+            &  error stop 'Separator seal overlap must be in [0, rod radius)'
             if (trim(porous_geometry).eq.'aligned_rods_z') then
                call param_read('Rod sheet x',stack_center_x)
                n_sheets=1
@@ -154,15 +160,15 @@ contains
                do l=0,n_rods
                   if (l.eq.0) then
                      divider_ylo=-0.5_WP*Ly
-                     divider_yhi=-0.5_WP*rod_span-0.5_WP*rod_diameter
+                     divider_yhi=-0.5_WP*rod_span-0.5_WP*rod_diameter+seal_overlap
                   else if (l.eq.n_rods) then
-                     divider_ylo=0.5_WP*rod_span+0.5_WP*rod_diameter
+                     divider_ylo=0.5_WP*rod_span+0.5_WP*rod_diameter-seal_overlap
                      divider_yhi=0.5_WP*Ly
                   else
                      separator_y=-0.5_WP*rod_span+(real(l,WP)-0.5_WP)*&
                      &           rod_span/real(n_rods-1,WP)
-                     divider_ylo=separator_y-0.5_WP*separator_thickness
-                     divider_yhi=separator_y+0.5_WP*separator_thickness
+                     divider_ylo=separator_y-0.5_WP*separator_thickness-seal_overlap
+                     divider_yhi=separator_y+0.5_WP*separator_thickness+seal_overlap
                   end if
                   if (divider_yhi.lt.divider_ylo) &
                   &  error stop 'Outer rod extends beyond the channel wall'

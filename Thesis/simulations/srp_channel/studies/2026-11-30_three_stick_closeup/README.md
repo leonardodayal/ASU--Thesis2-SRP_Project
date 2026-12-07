@@ -136,3 +136,12 @@ Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thes
 ### GCI G1 pair result — 2026-12-07
 
 `3351850`/`3351853` passed `check_ellipse_horizon.py --final-time 1`: net drop 265.696 over t*=0.75-1 (active 268.208, control 2.512), 0% range in the window. Both Slurm jobs are marked FAILED by the strict 1e-10 residual gate only (45 late misses active, 2026 control, max `4.25e-10`), while divergence after t*=0.01 stayed at or below `1.6e-12`.
+
+## Tip-jet sensitivity runs (G1, t*=1) — 2026-12-07
+
+The GCI G1 field shows jets of u≈2.2 behind each separator and u≈0.5 behind each stick centre. Away from the tips the sheet velocity matches a 1D Darcy estimate `u = dp/((mu/alpha) chord)` to within 5-10%, so the jets come from the model inputs, not the solver. The sticks are nearly impermeable (sheet drop about 268 dynamic heads), the ellipse tips touch the walls at a point (chord falls to 0.013 in the tip rows), and `C2=0` leaves fast tip flow unpenalised. Two G1 runs test the two input choices against the GCI G1 pair `3351850`/`3351853` (`submit_sensitivity.sh`):
+
+- **Ergun inertia** (`input.sens.g1.ergun.active`, control reuses `3351853`): Ergun with assumed `eps=0.4` and the bead size implied by the current alpha (`d=1.07 mm`) gives `C2=30640 1/m` (`C2*=3064`). Alpha is refit to `1.7156e-9 m^2` (`alpha*=1.7156e-7`) so that Darcy+Ergun best matches the November 5 line `dp=139.83 U Pa` over 0-0.2 m/s (least squares on the line; deviations about 1-2 Pa, slightly above the data RMSE 0.83 Pa, which is why the free quadratic fit rejected curvature). The uniform-flow drop is therefore similar, and the run isolates how much inertial resistance suppresses fast tip flow.
+- **Finite seal** (`input.sens.g1.seal.{active,control}`): new optional input `Separator seal overlap : 0.005` (0.5 mm) extends every divider and closure into the adjacent sticks, so each stick meets its seal over a finite chord. Local G1 init: the narrowest porous path rises from a chord of 0.013 to 0.034, and the effective porous area falls 3% (1.4843e-2 to 1.4387e-2). The control changes with the walls, so it needs its own run.
+
+Compare net drop over t*=0.75-1, the flux split at x≈2 (`measure_separator_flux.py`), and the jet peak at x=2.1.
