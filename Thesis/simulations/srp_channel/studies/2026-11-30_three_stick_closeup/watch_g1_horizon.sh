@@ -71,10 +71,13 @@ for member in $members; do
   [ "$member" = active ] && [ -d "$active_root" ] && member_root="$active_root"
   [ "$member" = control ] && [ -d "$control_root" ] && member_root="$control_root"
   target_steps=40000
+  max_dt=0.0001
   [ "$member" = timing ] && member_root="$timing_root" && target_steps=100
   if [ -s "$member_root/input" ]; then
     configured_steps="$(awk -F: '/^Max time[[:space:]]*:/ {t=$2+0} /^Max timestep size[[:space:]]*:/ {dt=$2+0} END {if (t>0 && dt>0) printf "%.0f",t/dt}' "$member_root/input")"
     [ -n "$configured_steps" ] && target_steps="$configured_steps"
+    configured_dt="$(awk -F: '/^Max timestep size[[:space:]]*:/ {print $2+0}' "$member_root/input")"
+    [ -n "$configured_dt" ] && max_dt="$configured_dt"
   fi
   simulation="$member_root/monitor/simulation"
   flow="$member_root/monitor/flow_balance"
@@ -87,7 +90,7 @@ for member in $members; do
 
   sim_row="$(tail -1 "$simulation")"
   flow_row="$(tail -1 "$flow" 2>/dev/null || true)"
-  awk -v label="$label" -v flow="$flow_row" -v target="$target_steps" '
+  awk -v label="$label" -v flow="$flow_row" -v target="$target_steps" -v dt="$max_dt" '
     BEGIN {
       split(flow,f)
     }
@@ -98,7 +101,7 @@ for member in $members; do
       bar=""
       for (i=0;i<40;i++) bar=bar (i<filled ? "#" : "-")
       printf "\n%-7s [%s] %6.2f%%\n",label,bar,pct
-      printf "        step %5d / %d   t*=%.5f / %.5f\n",step,target,time,target*0.0001
+      printf "        step %5d / %d   t*=%.5f / %.5f\n",step,target,time,target*dt
       printf "        CFL %.6g   divergence %.6g\n",cfl,div
       printf "        pressure iterations %d   residual %.6g\n",iterations,residual
       if (length(flow)>0) {

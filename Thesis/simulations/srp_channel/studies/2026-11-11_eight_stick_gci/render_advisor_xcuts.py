@@ -25,17 +25,63 @@ from paraview.simple import (
 from vtk.util.numpy_support import vtk_to_numpy
 
 
-CUTS = (
-    ("upstream", 1.000001),
-    ("start", 1.97),
-    ("middle", 2.00),
-    ("near_end_upstream", 2.025),
-    ("end", 2.03),
-    ("near_end_downstream", 2.035),
-    ("recovery_1", 2.04),
-    ("recovery_2", 2.05),
-    ("downstream", 2.999999),
-)
+# Requested planes.  Each is moved to the nearest cell centre (see
+# snap_cuts), so values may be given at nominal positions such as faces.
+CUT_PRESETS = {
+    # Advisor request of 2026-11-25: upstream, stick start/middle/end, downstream.
+    "advisor": (
+        ("upstream", 1.00),
+        ("start", 1.97),
+        ("middle", 2.00),
+        ("end", 2.03),
+        ("downstream", 3.00),
+    ),
+    # Close-up study: adds planes just behind the sticks.
+    "closeup": (
+        ("upstream", 1.00),
+        ("start", 1.97),
+        ("middle", 2.00),
+        ("near_end_upstream", 2.025),
+        ("end", 2.03),
+        ("near_end_downstream", 2.035),
+        ("recovery_1", 2.04),
+        ("recovery_2", 2.05),
+        ("downstream", 3.00),
+    ),
+}
+
+
+def cell_x(case):
+    """Cell-face x coordinates of the Ensight rectilinear grid."""
+    import struct
+    import numpy as np
+
+    data = (Path(case).resolve().parent / "geometry").read_bytes()
+    offset = data.index(b"block rectilinear") + 80
+    nx = struct.unpack("<i", data[offset:offset + 4])[0]
+    return np.frombuffer(data, "<f4", nx, offset + 12).astype(float)
+
+
+def snap_cuts(cuts, faces):
+    """Move each cut to its nearest cell centre; drop cuts sharing a cell.
+
+    Cell data are constant per cell, so two planes in one cell would show
+    identical images under different labels, and a plane on a face shows an
+    arbitrary side.
+    """
+    import numpy as np
+
+    centres = 0.5 * (faces[:-1] + faces[1:])
+    snapped, used = [], {}
+    for label, requested in cuts:
+        cell = int(np.argmin(np.abs(centres - requested)))
+        if cell in used:
+            print(f"skip {label}: x={requested:g} samples the same cell as {used[cell]} "
+                  f"[{faces[cell]:.5f}, {faces[cell + 1]:.5f}]")
+            continue
+        used[cell] = label
+        snapped.append((label, requested, float(centres[cell]), float(faces[cell]), float(faces[cell + 1])))
+    return snapped
 
 
 def leaf_datasets(data):
@@ -91,12 +137,12 @@ def set_x_normal_camera(view, x_position):
     view.CameraParallelScale = 0.53
 
 
-def make_slices(source):
+def make_slices(source, cuts):
     slices = []
-    for label, x_position in CUTS:
+    for label, _, x_position, _, _ in cuts:
         cut = Slice(Input=source)
         cut.SliceType = "Plane"
-        cut.SliceType.Origin = [x_position, 0.5, 0.5]
+        cut.SliceType.Origin = [x_position, 0.0, 0.0]
         cut.SliceType.Normal = [1.0, 0.0, 0.0]
         cut.UpdatePipeline()
         slices.append((label, x_position, cut))
@@ -129,7 +175,7 @@ def render_set(slices, array_name, title, value_range, output):
         scalar_bar.ComponentTitle = ""
 
         caption = Text()
-        caption.Text = f"{label.replace('_', ' ').capitalize()} cut: x = {x_position:.3f}"
+        caption.Text = f"{label.replace('_', ' ').capitalize()} cut: x = {x_position:.4f} (cell centre)"
         caption_display = Show(caption, view)
         caption_display.WindowLocation = "Upper Left Corner"
         caption_display.FontSize = 22
@@ -149,7 +195,7 @@ def render_set(slices, array_name, title, value_range, output):
         origin_label_display.Color = [0.0, 0.0, 0.0]
 
         set_x_normal_camera(view, x_position)
-        filename = f"{index:02d}_{label}_x_{x_position:.3f}_{array_name}.png"
+        filename = f"{index:02d}_{label}_x_{x_position:.4f}_{array_name}.png"
         SaveScreenshot(
             str(output / filename),
             view,
@@ -174,7 +220,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("case", type=Path, help="Path to nga.case")
     parser.add_argument("output", type=Path, help="Screenshot output directory")
+    parser.add_argument("--cuts", choices=sorted(CUT_PRESETS), default="advisor",
+                        help="plane preset (default: the five advisor planes)")
     args = parser.parse_args()
+    cuts = snap_cuts(CUT_PRESETS[args.cuts], cell_x(args.case))
     args.output.mkdir(parents=True, exist_ok=True)
 
     reader = EnSightReader(CaseFileName=str(args.case.resolve()))
@@ -199,9 +248,9 @@ def main():
     velocity_y.Function = "velocity_Y"
     velocity_y.UpdatePipeline(time=final_time)
 
-    x_slices = make_slices(velocity_x)
-    y_slices = make_slices(velocity_y)
-    porous_slices = make_slices(interior)
+    x_slices = make_slices(velocity_x, cuts)
+    y_slices = make_slices(velocity_y, cuts)
+    porous_slices = make_slices(interior, cuts)
 
     x_range = combined_range(x_slices, "velocity_x")
     y_minimum, y_maximum = combined_range(y_slices, "velocity_y")
@@ -221,8 +270,9 @@ def main():
     print(f"final time: {final_time:g}")
     print(f"x-velocity shared range: [{x_range[0]:.12g}, {x_range[1]:.12g}]")
     print(f"y-velocity shared range: [{y_range[0]:.12g}, {y_range[1]:.12g}]")
-    for label, x_position in CUTS:
-        print(f"cut {label}: x={x_position:.3f}")
+    for label, requested, x_position, lower, upper in cuts:
+        print(f"cut {label}: requested x={requested:g}, rendered x={x_position:.6g} "
+              f"(cell {lower:.6g} to {upper:.6g})")
 
 
 if __name__ == "__main__":

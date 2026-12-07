@@ -5,6 +5,9 @@ module pressure_solver_factory
    implicit none
    private
 
+   !> Build-time solver name, used by the driver to select solver-specific setup
+   character(len=*), parameter, public :: pressure_solver_name='HYPRE'
+
    public :: pressure_solver_init
 
 contains

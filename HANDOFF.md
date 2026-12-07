@@ -1,5 +1,7 @@
 # Project Handoff
 
+- 2026-12-07: Review fixes implemented, not yet run on Sol (comparison jobs `3348297`/`3348298` use the earlier code `bcc19be`). (1) HYPRE builds make wall cells whose centre is inside a separator fully solid (VF=0, staircase), so G1 walls no longer pass flow; FFT builds unchanged. (2) HYPRE builds subtract the pressure-RHS mean before each solve (pure-Neumann compatibility) to address the 1e-10 residual floor. (3) Optional `Mesh layer thickness` (fixed length); close-up horizon inputs now use `0.0078125` (G1 cell) on every grid. (4) `monitor/separator_audit.csv` records requested vs modelled separator heights (eight-stick G1 shows 0.025 for requested 0.02/0.01), and the GCI script refuses grids whose heights differ. (5) `monitor/porous_area_audit.csv` reports effective porous area; porous plus mesh fraction capped at 1. Also: slip+FFT and solver-switch build errors, rank-count check and source-commit logging in the member sbatch, unified pair gates, G2 control input, divergence gate and duplicate check in `check_ellipse_horizon.py`, renders snapped to cell centres, calibration unit-conversion table. Locally verified: FFT build, eight-stick G1 init (wall_vf unchanged, VF=1 masks unchanged), new audits, renders. HYPRE-only paths compile but are untested at runtime; next run a short HYPRE G1 smoke on Sol.
+
 - 2026-12-07: Submitted the cut-cell comparison from Sol checkout `bcc19be` (branch `feature/three-stick-closeup-hypre-slip`). G2 `3348297` runs `input.g2.cutcell.t025.active` to 2500 steps (64 ranks, 128G, 6 h; matches `3040183` resources). G1 `3348298` reruns `input.g1.horizon.active` to 40000 steps (16 ranks). Both are pending on priority. Before switching branches, the Sol repo's stale 2026-11-30 working copies were archived in `~/sol_repo_backup_before_cutcell_2026-12-07.tgz` (32 files; Slurm logs left in place).
 
 - 2026-12-07: Fix 1 implemented (`simulation.f90`): porous and mesh fractions now apply in all cut cells, normalised by fluid fraction. Local G2-resolution mask check: VF=1 cells are bit-identical, and the 12 former open-slot columns now have chi 0.76-0.82. Measured bypass on existing fields: G1 `2887304` 41.5% through wall-edge cut cells (IB under-represents the 0.02 walls; fix 1 barely affects G1), G2 `3027107` 10.1%. Next: on Sol, pull branch `feature/three-stick-closeup-hypre-slip` and submit the G2 `t*=0.25` check and the G1 no-regression run (commands in the close-up README). Fix 2 (resolve walls as solid on G1) is still open.
@@ -40,7 +42,7 @@
 
 - 2026-12-02: Corrected three-stick G2 active 100-step strict-pressure timing smoke submitted as Sol job `3024506` on 16 ranks (`384 x 96 x 96`, `1e-10`, 200 iterations). Review gates, runtime and memory before a mature run. The close-up slide now shows projected `z=0` streamlines over G1 velocity; these are not 3D trajectories.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-07
 
 ## Objective
 

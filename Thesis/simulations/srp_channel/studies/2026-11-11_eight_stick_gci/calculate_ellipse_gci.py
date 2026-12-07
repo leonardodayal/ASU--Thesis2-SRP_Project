@@ -16,22 +16,6 @@ def numeric_rows(path):
     return rows
 
 
-def mean_sheet_drop(case_dir, window_start, final_time):
-    if not math.isfinite(window_start) or not math.isfinite(final_time):
-        raise ValueError("Averaging-window bounds must be finite")
-    if final_time <= window_start:
-        raise ValueError("Averaging-window final time must be greater than window start")
-    rows = numeric_rows(case_dir / "monitor" / "sheet_pressure")
-    window = [
-        row[4]
-        for row in rows
-        if len(row) >= 5 and window_start <= row[1] <= final_time
-    ]
-    if len(window) < 2:
-        raise ValueError(f"Too few averaging-window samples in {case_dir}")
-    return sum(window) / len(window)
-
-
 def net_drop(active, control, window_start, final_time):
     if not math.isfinite(window_start) or not math.isfinite(final_time):
         raise ValueError("Averaging-window bounds must be finite")
@@ -70,6 +54,35 @@ def net_drop(active, control, window_start, final_time):
             )
         net.append(active_value - control_value)
     return sum(net) / len(net)
+
+
+def separator_heights(case_dir):
+    """Effective separator heights written by geometry.f90, or None for older runs."""
+    audit = case_dir / "monitor" / "separator_audit.csv"
+    if not audit.exists():
+        return None
+    rows = [line.split(",") for line in audit.read_text().splitlines()[1:] if line.strip()]
+    return [(int(r[0]), int(r[1]), float(r[4])) for r in rows]
+
+
+def check_same_geometry(cases):
+    """Refuse grids whose separators were modelled at different heights."""
+    heights = {name: separator_heights(path) for name, path in cases}
+    missing = [name for name, value in heights.items() if value is None]
+    if missing:
+        print(f"WARNING: no separator_audit.csv for {', '.join(missing)}; "
+              "cannot confirm the grids share one separator geometry")
+    present = {name: value for name, value in heights.items() if value is not None}
+    if len(present) > 1:
+        reference_name, reference = next(iter(present.items()))
+        for name, value in present.items():
+            if len(value) != len(reference) or any(
+                not math.isclose(a[2], b[2], rel_tol=1.0e-9) for a, b in zip(value, reference)
+            ):
+                raise ValueError(
+                    f"Separator heights differ between {reference_name} and {name}; "
+                    "the grids model different geometries, so GCI is invalid"
+                )
 
 
 def calculate_gci(coarse, medium, fine, refinement_ratio=2.0, safety_factor=1.25):
@@ -116,6 +129,9 @@ def main():
     parser.add_argument("--refinement-ratio", type=float, default=2.0)
     args = parser.parse_args()
 
+    check_same_geometry(
+        [(grid, getattr(args, f"{grid}_active")) for grid in ("g1", "g2", "g3")]
+    )
     values = []
     for grid in ("g1", "g2", "g3"):
         value = net_drop(

@@ -1,9 +1,11 @@
 !> Rectangular SRP open-channel geometry.
 !>
-!> The physical passage is nonperiodic in x and bounded by stationary walls in
-!> y and z.  The underlying grid is periodic in y and z because the NGA2 FFT
-!> pressure solver requires those directions to be periodic; immersed-boundary
-!> walls separate the physical passage from the added periodic padding cells.
+!> The physical passage is nonperiodic in x.  Two lateral treatments exist:
+!> - 'wall' (FFT or HYPRE): the grid is periodic in y and z and immersed-boundary
+!>   walls separate the passage from added periodic padding cells, because the
+!>   NGA2 FFT pressure solver requires periodic y and z.
+!> - 'slip' (HYPRE only): y and z are nonperiodic with free-slip boundaries and
+!>   no padding.
 module geometry
    use ibconfig_class, only: ibconfig
    use precision,      only: WP
@@ -19,19 +21,20 @@ contains
    subroutine geometry_init
       use param,       only: param_read,param_exists
       use sgrid_class, only: sgrid,cartesian
+      use pressure_solver_factory, only: pressure_solver_name
       implicit none
       type(sgrid) :: grid
-      integer :: i,j,k,l,l_start,l_end,m,nx,ny,nz,npad,n_rods,n_sheets
+      integer :: i,j,k,l,m,nx,ny,nz,npad,n_rods,n_sheets,iunit
       real(WP) :: Lx,Ly,Lz,x_origin,dy,dz,Ly_grid,Lz_grid
       real(WP) :: rod_diameter,rod_thickness,rod_span,sheet_x,stack_center_x,sheet_spacing
       real(WP) :: separator_thickness,separator_depth,separator_y,divider_gib
-      real(WP) :: divider_ylo,divider_yhi,divider_height
+      real(WP) :: divider_ylo,divider_yhi,divider_height,requested_height
       character(len=32) :: porous_geometry,lateral_boundary
       logical :: y_periodic,z_periodic
       real(WP), dimension(:), allocatable :: x,y,z
 
-      ! Lx, Ly, and Lz describe the open passage. Extra cells outside Ly and
-      ! Lz provide a periodic padding region for NGA2's FFT pressure solver.
+      ! Lx, Ly, and Lz describe the open passage.  In 'wall' mode, extra cells
+      ! outside Ly and Lz provide a periodic padding region.
       call param_read('Lx',Lx); call param_read('nx',nx); allocate(x(nx+1))
       call param_read('X origin',x_origin,default=0.0_WP)
       call param_read('Ly',Ly); call param_read('ny',ny); allocate(y(ny+1))
@@ -44,6 +47,8 @@ contains
          z_periodic=.true.
       case ('slip')
          if (npad.ne.0) error stop 'Slip lateral boundary requires zero wall-padding cells'
+         if (pressure_solver_name.eq.'FFT') error stop &
+         &  'Slip lateral boundary needs a HYPRE build: make clean; make PRESSURE_SOLVER=HYPRE'
          y_periodic=.false.
          z_periodic=.false.
       case default
@@ -66,8 +71,9 @@ contains
          z(k)=real(k-1,WP)/real(nz,WP)*Lz_grid-0.5_WP*Lz_grid
       end do
 
-      ! The x direction carries the imposed flow.  Periodicity in y and z is a
-      ! numerical property of the padded grid, not a physical open boundary.
+      ! The x direction carries the imposed flow.  In 'wall' mode, periodicity
+      ! in y and z is a numerical property of the padded grid, not a physical
+      ! open boundary; in 'slip' mode y and z are nonperiodic.
       grid=sgrid(coord=cartesian,no=2,x=x,y=y,z=z,&
       &          xper=.false.,yper=y_periodic,zper=z_periodic,name='srp_channel')
 
@@ -133,11 +139,14 @@ contains
                call param_read('Sheet spacing',sheet_spacing)
                call param_read('Stack center x',stack_center_x)
             end if
-            l_start=0; l_end=n_rods
+            if (cfg%amRoot) then
+               open(newunit=iunit,file='monitor/separator_audit.csv',status='replace',action='write')
+               write(iunit,'(a)') 'sheet,divider,y_center,requested_height,effective_height,depth'
+            end if
             do m=1,n_sheets
                sheet_x=stack_center_x+(real(m-1,WP)-&
                &       0.5_WP*real(n_sheets-1,WP))*sheet_spacing
-               do l=l_start,l_end
+               do l=0,n_rods
                   if (l.eq.0) then
                      divider_ylo=-0.5_WP*Ly
                      divider_yhi=-0.5_WP*rod_span-0.5_WP*rod_diameter
@@ -159,8 +168,13 @@ contains
                   ! least one positive cell-center sample.  Preserve the
                   ! requested thickness when resolved; otherwise use one y
                   ! cell so a thin seal cannot disappear on a coarse grid.
+                  requested_height=divider_height
                   divider_height=max(divider_height,&
                   &  1.1_WP*minval(cfg%dy(cfg%jmin_:cfg%jmax_)))
+                  ! Record the height actually modelled: on coarse grids the
+                  ! floor above enlarges thin walls, changing the geometry.
+                  if (cfg%amRoot) write(iunit,'(i0,",",i0,4(",",es24.16))') m,l,&
+                  &  separator_y,requested_height,divider_height,separator_depth
                   do k=cfg%kmino_,cfg%kmaxo_
                      do j=cfg%jmino_,cfg%jmaxo_
                         do i=cfg%imino_,cfg%imaxo_
@@ -174,9 +188,20 @@ contains
                   end do
                end do
             end do
+            if (cfg%amRoot) close(iunit)
          end if
          call cfg%calculate_normal()
-         call cfg%calculate_vf(method=sharp,allow_zero_vf=.false.)
+         if (pressure_solver_name.eq.'HYPRE') then
+            ! Staircase-solid walls: the sharp reconstruction alone leaves thin
+            ! walls partly fluid on coarse grids (VF>0 everywhere), so flow
+            ! passes through them.  Cells whose centre lies inside a wall are
+            ! made fully solid (VF=0), which NGA2 removes from the momentum and
+            ! pressure systems.  HYPRE handles such masked cells; FFT cannot.
+            call cfg%calculate_vf(method=sharp,allow_zero_vf=.true.)
+            where (cfg%Gib.gt.0.0_WP) cfg%VF=0.0_WP
+         else
+            call cfg%calculate_vf(method=sharp,allow_zero_vf=.false.)
+         end if
       end block create_rectangular_walls
 
    end subroutine geometry_init

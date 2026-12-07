@@ -14,6 +14,7 @@ module simulation
    use ensight_class,     only: ensight
    use event_class,       only: event
    use monitor_class,     only: monitor
+   use pressure_solver_factory, only: pressure_solver_name
    implicit none
    private
 
@@ -344,6 +345,34 @@ contains
       p_avg=p_avg/area
    end subroutine sample_pressure_plane
 
+   !> Make the pressure right-hand side sum to zero over active cells.  The
+   !> pressure operator is pure Neumann, so a solution exists only for a
+   !> zero-sum RHS; round-off otherwise leaves an unsolvable residual floor
+   !> for the iterative HYPRE solver.  (The FFT solver drops this mode itself.)
+   subroutine remove_rhs_mean
+      use mpi_f08,  only: MPI_ALLREDUCE,MPI_SUM
+      use parallel, only: MPI_REAL_WP
+      integer :: i,j,k,ierr
+      real(WP) :: my_sum(2),total(2)
+
+      my_sum=0.0_WP
+      do k=cfg%kmin_,cfg%kmax_
+         do j=cfg%jmin_,cfg%jmax_
+            do i=cfg%imin_,cfg%imax_
+               if (cfg%VF(i,j,k).gt.0.0_WP) my_sum=my_sum+[fs%psolv%rhs(i,j,k),1.0_WP]
+            end do
+         end do
+      end do
+      call MPI_ALLREDUCE(my_sum,total,2,MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
+      do k=cfg%kmin_,cfg%kmax_
+         do j=cfg%jmin_,cfg%jmax_
+            do i=cfg%imin_,cfg%imax_
+               if (cfg%VF(i,j,k).gt.0.0_WP) fs%psolv%rhs(i,j,k)=fs%psolv%rhs(i,j,k)-total(1)/total(2)
+            end do
+         end do
+      end do
+   end subroutine remove_rhs_mean
+
    subroutine simulation_init
       use param, only: param_exists,param_read
       implicit none
@@ -378,7 +407,8 @@ contains
          real(WP) :: visc,Uin,alpha,x_start,x_end
          real(WP) :: rod_diameter,rod_thickness,rod_span,rod_y,sheet_x,cell_fraction
          real(WP) :: inner_fraction,outer_fraction,mesh_thickness,vf_open
-         real(WP) :: mesh_linear_resistance,mesh_quadratic_resistance
+         real(WP) :: mesh_linear_resistance,mesh_quadratic_resistance,mesh_layer_thickness
+         real(WP) :: my_porous_area,porous_area
          integer :: mesh_layer_cells
          real(WP) :: sheet_spacing,stack_center_x,sheet_pressure_offset
          real(WP) :: default_sheet_pressure_offset,nominal_rod_area,max_area_error
@@ -411,6 +441,16 @@ contains
          darcy_coeff=visc/alpha
          mesh_layer_cells=0
          call param_read('Mesh layer cells',mesh_layer_cells,default=0)
+         ! A fixed physical thickness keeps the modelled skin identical on every
+         ! grid; 'Mesh layer cells' (thickness scaling with the grid) is kept
+         ! for historical inputs.
+         mesh_layer_thickness=0.0_WP
+         if (param_exists('Mesh layer thickness')) &
+         &  call param_read('Mesh layer thickness',mesh_layer_thickness)
+         if (mesh_layer_thickness.lt.0.0_WP) error stop 'Mesh layer thickness must be nonnegative'
+         if (mesh_layer_thickness.gt.0.0_WP.and.mesh_layer_cells.gt.0) &
+         &  error stop 'Set either Mesh layer thickness or Mesh layer cells, not both'
+         mesh_thickness=0.0_WP
          mesh_linear_resistance=0.0_WP
          mesh_quadratic_resistance=0.0_WP
          if (param_exists('Mesh linear resistance')) &
@@ -481,10 +521,14 @@ contains
             &  error stop 'Rod fraction samples per direction must be positive'
             if (rod_span.lt.0.0_WP) error stop 'Rod center span must be nonnegative'
             if (sheet_spacing.lt.0.0_WP) error stop 'Sheet spacing must be nonnegative'
-            mesh_thickness=real(mesh_layer_cells,WP)*minval(cfg%dx(cfg%imin_:cfg%imax_))
-            mesh_thickness=min(mesh_thickness,&
-            &  real(mesh_layer_cells,WP)*minval(cfg%dy(cfg%jmin_:cfg%jmax_)))
-            if (mesh_layer_cells.gt.0) then
+            if (mesh_layer_thickness.gt.0.0_WP) then
+               mesh_thickness=mesh_layer_thickness
+            else
+               mesh_thickness=real(mesh_layer_cells,WP)*minval(cfg%dx(cfg%imin_:cfg%imax_))
+               mesh_thickness=min(mesh_thickness,&
+               &  real(mesh_layer_cells,WP)*minval(cfg%dy(cfg%jmin_:cfg%jmax_)))
+            end if
+            if (mesh_thickness.gt.0.0_WP) then
                ! These are integrated coefficients for one traversal of the
                ! represented mesh skin.  Normal flow through a closed annulus
                ! traverses its upstream and downstream sides separately.
@@ -535,7 +579,7 @@ contains
                         &  0.5_WP*rod_diameter,rod_fraction_samples)
                         inner_fraction=cell_fraction
                         outer_fraction=inner_fraction
-                        if (mesh_layer_cells.gt.0) outer_fraction=ellipse_cell_fraction(&
+                        if (mesh_thickness.gt.0.0_WP) outer_fraction=ellipse_cell_fraction(&
                         &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
                         &  0.5_WP*rod_thickness+mesh_thickness,&
                         &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
@@ -566,6 +610,11 @@ contains
                   end do
                end do
             end do
+            ! Neighbouring sticks are combined with max(), so a cut cell can
+            ! receive bead fraction from one stick and skin fraction from
+            ! another.  Keep the total resistive fraction of a cell at most 1;
+            ! the bead takes precedence.
+            chi_mesh=min(chi_mesh,1.0_WP-chi_p)
             call MPI_ALLREDUCE(my_rod_area,rod_area,n_rods*n_sheets,&
             &  MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
             call MPI_ALLREDUCE(my_partial_cells,partial_cells,n_rods*n_sheets,&
@@ -588,6 +637,31 @@ contains
                      &  partial_cells(l,m)
                   end do
                end do
+               close(iunit)
+            end if
+            ! The audit above measures the analytic sticks.  Walls can remove
+            ! part of that area (solid cells carry no resistance), so also
+            ! report the area that actually carries porous resistance in one
+            ! z plane (the one through z=0): chi_p weighted by the fluid fraction.
+            my_porous_area=0.0_WP
+            do k=cfg%kmin_,cfg%kmax_
+               if (cfg%z(k).gt.0.0_WP.or.cfg%z(k+1).le.0.0_WP) cycle
+               do j=cfg%jmin_,cfg%jmax_
+                  do i=cfg%imin_,cfg%imax_
+                     my_porous_area=my_porous_area+chi_p(i,j,k)*cfg%VF(i,j,k)*cfg%dx(i)*cfg%dy(j)
+                  end do
+               end do
+            end do
+            call MPI_ALLREDUCE(my_porous_area,porous_area,1,MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
+            write(message,'("Porous mask audit: effective porous area = ",es12.5," of nominal ",es12.5)') &
+            &  porous_area,real(n_rods*n_sheets,WP)*nominal_rod_area
+            call log(trim(message))
+            if (cfg%amRoot) then
+               open(newunit=iunit,file='monitor/porous_area_audit.csv',status='replace',&
+               &    action='write')
+               write(iunit,'(a)') 'nominal_area,mask_area,effective_area,mesh_thickness'
+               write(iunit,'(es24.16,3(",",es24.16))') real(n_rods*n_sheets,WP)*nominal_rod_area,&
+               &  sum(rod_area),porous_area,mesh_thickness
                close(iunit)
             end if
             deallocate(my_rod_area,rod_area,my_partial_cells,partial_cells)
@@ -841,6 +915,7 @@ contains
             ! correction and subtract its gradient so continuity is satisfied.
             call fs%get_div()
             fs%psolv%rhs=-cfg%vol*fs%div*fs%rho/time%dt
+            if (pressure_solver_name.eq.'HYPRE') call remove_rhs_mean()
             fs%psolv%sol=0.0_WP
             call fs%psolv%solve()
             call fs%shift_p(fs%psolv%sol)

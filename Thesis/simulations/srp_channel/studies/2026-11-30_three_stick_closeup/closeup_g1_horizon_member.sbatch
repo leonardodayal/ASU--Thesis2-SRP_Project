@@ -36,6 +36,16 @@ build_case="$build_root/Thesis/simulations/srp_channel"
 exe="$build_case/nga.dp.gnu.opt.mpi.exe"
 run_dir="$SCRATCH/srp_benchmark/three_stick_closeup_${grid}_horizon_${member}_${SLURM_JOB_ID}"
 
+# The rank count must match the input decomposition (override --ntasks for
+# grids other than G1, e.g. sbatch --ntasks=64 ... for G2's 4x4x4).
+partition_ranks="$(awk -F: '/^Partition[[:space:]]*:/ {split($2,p," "); print p[1]*p[2]*p[3]}' "$study/$input_name")"
+if [ "$SLURM_NTASKS" -ne "$partition_ranks" ]; then
+  echo "Input $input_name needs $partition_ranks ranks; job has $SLURM_NTASKS." >&2
+  exit 2
+fi
+# Record the exact source so matched active/control runs can be compared.
+echo "Source commit: $(git -C "$repo" rev-parse HEAD) $(git -C "$repo" status --porcelain --untracked-files=no -- Thesis/simulations/srp_channel/src Thesis/simulations/srp_channel/GNUmakefile | grep -q . && echo '(modified)')"
+
 mkdir -p "$build_root" "$run_dir"
 rsync -ah --exclude .git "$repo/" "$build_root/"
 cd "$build_case"

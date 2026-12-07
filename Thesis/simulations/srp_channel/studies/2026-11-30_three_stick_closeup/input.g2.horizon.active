@@ -1,4 +1,4 @@
-# G1 square close-up active horizon: two flow-through times with final fields.
+# G2 square close-up active horizon: two flow-through times with final fields.
 Partition : 4 4 4
 nx : 384
 ny : 96
@@ -25,7 +25,7 @@ Rod center span : 0.25
 Rod sheet x : 2
 Separator wall thickness : 0.020
 Separator wall depth : 0.020
-Mesh layer cells : 1
+Mesh layer thickness : 0.0078125
 Mesh linear resistance : 1
 Mesh quadratic resistance : 0
 Sheet pressure offset : 0.2

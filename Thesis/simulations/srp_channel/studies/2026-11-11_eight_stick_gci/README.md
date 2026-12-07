@@ -292,12 +292,19 @@ is `paraview_data/g3_ellipse_t3`, and provenance/checksums are recorded in
 ### Advisor-requested x-normal velocity cuts
 
 `render_advisor_xcuts.py` reproducibly renders the final G3 state on five
-x-normal planes: `x = 1.00`, `1.97`, `2.00`, `2.03`, and `3.00`. The outer
-planes match the upstream and downstream pressure-sampling locations; the
-inner three sample the start, middle, and end of the `1.97-2.03` stick slab.
-It writes separate `velocity_x` and `velocity_y` image sets with identical
-framing, one shared scale for all x-velocity plots, and a symmetric shared
-scale for all y-velocity plots.
+x-normal planes: `x = 1.00`, `1.97`, `2.00`, `2.03`, and `3.00` (the default
+`--cuts advisor` preset). The outer planes match the upstream and downstream
+pressure-sampling locations; the inner three sample the start, middle, and end
+of the `1.97-2.03` stick slab. Since 2026-12-07 each plane is moved to the
+nearest cell centre, because a plane on a cell face shows an arbitrary side and
+`x = 2.00` and `3.00` are faces on every grid. Planes that fall in the same cell
+as an earlier one are skipped with a message, and the script prints the cell
+each plane samples. Only fully fluid cells (`wall_vf >= 0.999999`) are shown.
+It writes `velocity_x`, `velocity_y`, and `porous_mask` image sets with
+identical framing, one shared scale for all x-velocity plots, and a symmetric
+shared scale for all y-velocity plots. `--cuts closeup` adds planes just behind
+the sticks for the three-stick close-up study. The original 2026-11-25 G3
+images used unsnapped positions and also showed immersed-boundary cut cells.
 
 From the study directory, run:
 

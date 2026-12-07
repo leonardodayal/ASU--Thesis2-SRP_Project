@@ -53,8 +53,17 @@ for member in active control; do
   monitor="$pair_root/$member/monitor"
   test -s "$monitor/simulation"
   test "$(awk 'END {print $1}' "$monitor/simulation")" = "40000"
-  if ! awk 'NR > 2 && $11 > 1.0e-9 {exit 1}' "$monitor/simulation"; then
+  # Same gates as closeup_g1_horizon_member.sbatch.
+  if ! awk 'NR > 2 && $11 > 1.0e-10 {exit 1}' "$monitor/simulation"; then
     echo "$member pressure solve exceeded tolerance." >&2
+    exit 1
+  fi
+  if ! awk 'NR > 2 && $1 > 0 && $9 > 1.0e-7 {exit 1}' "$monitor/simulation"; then
+    echo "$member divergence exceeded 1e-7." >&2
+    exit 1
+  fi
+  if ! awk 'NR > 2 {e=($5<0 ? -$5 : $5); if (e>1.0e-10) exit 1}' "$monitor/flow_balance"; then
+    echo "$member mass-flow error exceeded 1e-10." >&2
     exit 1
   fi
   if grep -RqiE 'nan|infinity|fatal|solver failure|error:' "$monitor"; then

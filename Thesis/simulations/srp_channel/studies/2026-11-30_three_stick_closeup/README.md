@@ -74,6 +74,16 @@ Comparison runs (submit from the updated branch on Sol):
 
 Pass criterion for fix 1: on G2 the `cut, VF<=0.5` flux falls well below 10% and the jets behind separators weaken. A higher sample drop is expected as bypass is removed.
 
+## Review fixes — 2026-12-07
+
+These apply to runs built after commit `bcc19be`. The two comparison jobs above (`3348297`, `3348298`) were built from `bcc19be` and do not include them.
+
+- **Solid separators:** HYPRE builds make every cell whose centre lies inside a separator fully solid (VF=0), which NGA2 removes from the momentum and pressure systems. This gives staircase walls that block flow on every grid. Before, the G1 separators had no solid cell (minimum VF 0.26). FFT builds keep the old behaviour, because the FFT solver cannot handle solid cells.
+- **Pressure solve:** HYPRE builds subtract the mean of the pressure right-hand side before each solve. The pressure problem is pure Neumann, so only a zero-sum right-hand side is solvable. This targets the residual floor near `1e-10`.
+- **Mesh skin:** the horizon inputs now set `Mesh layer thickness : 0.0078125` (the G1 cell size) instead of `Mesh layer cells : 1`, so every grid models the same skin. `input.g1.horizon.active` therefore no longer matches `2887304`.
+- **Audits:** `monitor/separator_audit.csv` records requested and modelled separator heights, and `monitor/porous_area_audit.csv` reports the area that actually carries porous resistance.
+- **Batch scripts:** `closeup_g1_horizon_member.sbatch` stops if `--ntasks` differs from the input Partition and logs the source commit. `closeup_g1_horizon_pair.sbatch` uses the same gates as the member script. `input.g2.horizon.control` was added.
+
 ## Durable data
 
 Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.

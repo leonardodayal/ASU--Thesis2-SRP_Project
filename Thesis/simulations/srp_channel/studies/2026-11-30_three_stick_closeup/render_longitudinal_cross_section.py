@@ -45,6 +45,29 @@ def scalar_range(proxy, array_name):
     return min(float(a.min()) for a in arrays), max(float(a.max()) for a in arrays)
 
 
+def cell_centre(case, axis, value):
+    """Cell centre nearest to `value` along axis 0/1/2 of the Ensight grid.
+
+    Slicing exactly on a cell face makes VTK show the cells on one side only,
+    and which side depends on the grid; slicing at a centre avoids that.
+    """
+    import struct
+    import numpy as np
+
+    data = (Path(case).resolve().parent / "geometry").read_bytes()
+    offset = data.index(b"block rectilinear") + 80
+    counts = struct.unpack("<3i", data[offset:offset + 12])
+    offset += 12
+    for index, count in enumerate(counts):
+        nodes = np.frombuffer(data, "<f4", count, offset).astype(float)
+        offset += 4 * count
+        if index == axis:
+            centres = 0.5 * (nodes[:-1] + nodes[1:])
+            nearest = int(np.argmin(np.abs(centres - value)))
+            return float(centres[nearest]), float(nodes[nearest]), float(nodes[nearest + 1])
+    raise ValueError(f"Invalid axis {axis}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("case", type=Path)
@@ -53,6 +76,8 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
     reader = EnSightReader(CaseFileName=str(args.case.resolve()))
+    z_mid = cell_centre(args.case, 2, 0.0)[0]
+    print(f"z slice at cell centre {z_mid:.6g}")
     reader.CellArrays = ["velocity", "wall_vf", "porous_mask"]
     final_time = reader.TimestepValues[-1] if reader.TimestepValues else 0.0
     scene = GetAnimationScene()
@@ -72,7 +97,7 @@ def main():
 
     fluid_cut = Slice(Input=ux)
     fluid_cut.SliceType = "Plane"
-    fluid_cut.SliceType.Origin = [2.0, 0.0, 0.0]
+    fluid_cut.SliceType.Origin = [2.0, 0.0, z_mid]
     fluid_cut.SliceType.Normal = [0.0, 0.0, 1.0]
     fluid_cut.UpdatePipeline(time=final_time)
 
@@ -82,7 +107,7 @@ def main():
     walls.UpperThreshold = 0.999999
     wall_cut = Slice(Input=walls)
     wall_cut.SliceType = "Plane"
-    wall_cut.SliceType.Origin = [2.0, 0.0, 0.0]
+    wall_cut.SliceType.Origin = [2.0, 0.0, z_mid]
     wall_cut.SliceType.Normal = [0.0, 0.0, 1.0]
     wall_cut.UpdatePipeline(time=final_time)
 
@@ -124,7 +149,7 @@ def main():
     porous_points = CellDatatoPointData(Input=reader)
     porous_cut = Slice(Input=porous_points)
     porous_cut.SliceType = "Plane"
-    porous_cut.SliceType.Origin = [2.0, 0.0, 0.0]
+    porous_cut.SliceType.Origin = [2.0, 0.0, z_mid]
     porous_cut.SliceType.Normal = [0.0, 0.0, 1.0]
     outline = Contour(Input=porous_cut)
     outline.ContourBy = ["POINTS", "porous_mask"]
@@ -136,7 +161,7 @@ def main():
     outline_display.DiffuseColor = [0.0, 0.0, 0.0]
     outline_display.LineWidth = 3.0
 
-    # Integrate the in-plane velocity on the z=0 fluid slice. These are
+    # Integrate the in-plane velocity on the near-z=0 fluid slice. These are
     # projected 2-D streamlines, not full three-dimensional trajectories.
     points = CellDatatoPointData(Input=fluid_cut)
     projected = Calculator(Input=points)
@@ -144,8 +169,8 @@ def main():
     projected.Function = "velocity_X*iHat + velocity_Y*jHat"
     lines = StreamTracer(Input=projected, SeedType="Line")
     lines.Vectors = ["POINTS", "velocity_xy"]
-    lines.SeedType.Point1 = [1.52, -0.18, 0.0]
-    lines.SeedType.Point2 = [1.52, 0.18, 0.0]
+    lines.SeedType.Point1 = [1.52, -0.18, z_mid]
+    lines.SeedType.Point2 = [1.52, 0.18, z_mid]
     lines.SeedType.Resolution = 30
     lines.MaximumStreamlineLength = 2.0
     lines.UpdatePipeline(time=final_time)
