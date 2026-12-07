@@ -147,3 +147,13 @@ The GCI G1 field shows jets of u≈2.2 behind each separator and u≈0.5 behind 
 Compare net drop over t*=0.75-1, the flux split at x≈2 (`measure_separator_flux.py`), and the jet peak at x=2.1.
 
 Submitted 2026-12-07 from `188e4b3`: Ergun active `3358333`, seal active `3358334`, seal control `3358335`.
+
+Results (t*=0.75-1, G1; all three pass `check_ellipse_horizon.py`, Slurm FAILED only on the strict residual gate):
+
+| Run | Net drop | Change | Tip-row flux at x=2 | Jet peak downstream | Stick-centre wake at x=2.1 |
+|---|---|---|---|---|---|
+| Baseline `3351850`/`3351853` | 265.70 | — | 19.4% | 2.23 | 0.48 |
+| Ergun `3358333`/`3351853` | 291.43 | +9.7% | 18.9% | 2.15 | 0.52 |
+| Seal 0.005 `3358334`/`3358335` | 333.16 | +25.4% | 0% (rows solid) | 1.82 | 0.64 |
+
+Ergun barely changes the tip flow; most of its +9.7% is the inertial term at the operating speed (at 0.2 m/s the refit line is 7% above the Darcy-only line). The seal closes the tip rows and raises the drop by a quarter, but jets of about 1.8 remain, because an elliptical stick still passes more flow near its thin ends and that flow merges behind each wall. The jets are therefore mainly set by the stick cross-section shape, and the pressure drop is sensitive to the seal geometry. Comparison image: ignored `paraview_data/renders/g1_tipjet_sensitivity_xy_t1.png`; fields in ignored `paraview_data/g1_sens_*` (49/48/23 MB) and Sol scratch.

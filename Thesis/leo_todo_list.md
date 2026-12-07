@@ -1,6 +1,6 @@
 # To-Do List (Leonardo Dayal)
 
-- **Tip-jet sensitivity running:** G1 Ergun `3358333`, seal-overlap active `3358334` and control `3358335` (t*=1, about 1.5 h each once started). Compare net drop and jet peaks with GCI G1 (265.70, u≈2.2). The real seal width at each stick end and the bead size/porosity are needed from the experiment; raise this with the advisor.
+- **Tip-jet sensitivity done:** Ergun +9.7% (jets barely change), 0.5 mm seal +25.4% (tip rows closed, jets 2.2 to 1.8). Ask the advisor/experiment for the real seal width, stick cross-section shape, and bead size/porosity; the pressure drop is more sensitive to these than to the grid.
 
 - **Close-up GCI set running:** jobs `3351850`-`3351855` (G1/G2/G3 active, then control; t*=1) submitted 2026-12-07 after both review-fix tests passed. Do not pull on Sol until all six have started compiling. G1 pair passed the check (net drop 265.70; Slurm FAILED label from the strict residual gate only). Then check the G2/G3 pairs (`--final-time 1`), compute the GCI (`--window-start 0.75 --final-time 1`), and archive the active fields.
 
