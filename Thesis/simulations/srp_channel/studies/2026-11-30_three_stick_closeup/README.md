@@ -145,3 +145,5 @@ The GCI G1 field shows jets of u≈2.2 behind each separator and u≈0.5 behind 
 - **Finite seal** (`input.sens.g1.seal.{active,control}`): new optional input `Separator seal overlap : 0.005` (0.5 mm) extends every divider and closure into the adjacent sticks, so each stick meets its seal over a finite chord. Local G1 init: the narrowest porous path rises from a chord of 0.013 to 0.034, and the effective porous area falls 3% (1.4843e-2 to 1.4387e-2). The control changes with the walls, so it needs its own run.
 
 Compare net drop over t*=0.75-1, the flux split at x≈2 (`measure_separator_flux.py`), and the jet peak at x=2.1.
+
+Submitted 2026-12-07 from `188e4b3`: Ergun active `3358333`, seal active `3358334`, seal control `3358335`.

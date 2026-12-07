@@ -1,5 +1,7 @@
 # To-Do List (Leonardo Dayal)
 
+- **Tip-jet sensitivity running:** G1 Ergun `3358333`, seal-overlap active `3358334` and control `3358335` (t*=1, about 1.5 h each once started). Compare net drop and jet peaks with GCI G1 (265.70, u≈2.2). The real seal width at each stick end and the bead size/porosity are needed from the experiment; raise this with the advisor.
+
 - **Close-up GCI set running:** jobs `3351850`-`3351855` (G1/G2/G3 active, then control; t*=1) submitted 2026-12-07 after both review-fix tests passed. Do not pull on Sol until all six have started compiling. G1 pair passed the check (net drop 265.70; Slurm FAILED label from the strict residual gate only). Then check the G2/G3 pairs (`--final-time 1`), compute the GCI (`--window-start 0.75 --final-time 1`), and archive the active fields.
 
 - **Review-fix smoke passed (3348774); G2 smoke `3349306` running:** Walls block flow and G1 passes all gates. The 31% tip-row flow is largely physical for point-contact ellipses; the numerical part is the sharp-IB fluid fraction in wall cut cells (0.94 vs about 0.72 on G1). Decide whether to compute exact wall-overlap VF there, and whether the real stick-seal contact should be modelled with finite width. Junction chi=1 fix tested and rejected.
