@@ -1,6 +1,6 @@
 # To-Do List (Leonardo Dayal)
 
-- **Smoke-test review fixes on Sol:** Staircase walls and RHS-mean removal (HYPRE only) compile but have not run. After the comparison jobs, run a short G1 HYPRE smoke with `input.g1.horizon.active` (now using `Mesh layer thickness`) and check divider flux with `measure_separator_flux.py`, pressure residual misses, divergence, and the new audit files.
+- **Review-fix smoke running:** G1 HYPRE `3348774` (t*=0.25) submitted 2026-12-07. Check divider flux, pressure residual misses, divergence, and `separator_audit.csv`/`porous_area_audit.csv`.
 
 - **Cut-cell comparison running:** G2 `3348297` (t*=0.25) and G1 `3348298` (t*=4) submitted 2026-12-07. When they finish, copy the run folders to `paraview_data/` and run `measure_separator_flux.py` against `3027107` / `2887304`. Fix 2 (G1 walls not solid) is still needed.
 
