@@ -1,6 +1,6 @@
 # To-Do List (Leonardo Dayal)
 
-- **Review-fix smoke running:** G1 HYPRE `3348774` (t*=0.25) submitted 2026-12-07. Check divider flux, pressure residual misses, divergence, and `separator_audit.csv`/`porous_area_audit.csv`.
+- **Review-fix smoke passed (3348774):** Walls now block flow and all strict gates pass on G1, but wall-edge cut cells still carry 31% of the flow. Decide how to treat the stick-tip/wall junction cells, then test the RHS-mean fix on G2 (where residual misses occur). Pressure iterations doubled on G1.
 
 - **Cut-cell comparison running:** G2 `3348297` (t*=0.25) and G1 `3348298` (t*=4) submitted 2026-12-07. When they finish, copy the run folders to `paraview_data/` and run `measure_separator_flux.py` against `3027107` / `2887304`. Fix 2 (G1 walls not solid) is still needed.
 

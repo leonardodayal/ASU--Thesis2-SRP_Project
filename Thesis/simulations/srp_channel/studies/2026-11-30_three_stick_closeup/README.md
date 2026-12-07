@@ -84,6 +84,18 @@ These apply to runs built after commit `bcc19be`. The two comparison jobs above 
 - **Audits:** `monitor/separator_audit.csv` records requested and modelled separator heights, and `monitor/porous_area_audit.csv` reports the area that actually carries porous resistance.
 - **Batch scripts:** `closeup_g1_horizon_member.sbatch` stops if `--ntasks` differs from the input Partition and logs the source commit. `closeup_g1_horizon_pair.sbatch` uses the same gates as the member script. `input.g2.horizon.control` was added.
 
+### Review-fix smoke `3348774` — 2026-12-07
+
+`input.g1.review.smoke` (G1, t*=0.25, commit `b6c4781`) completed with exit code 0 and passed every gate: 0 residual misses, divergence `7.84e-10`, mass error `1.56e-14`. Separator and porous-area audits match the requested geometry. At `x≈2`, compared with the same G1 grid:
+
+| Run | Solid wall cells | Wall-edge cut cells | Sample drop at step 2500 | Mean pressure iterations |
+|---|---|---|---|---|
+| `2887304` (original) | none solid; 4.6% through walls | 41.5% at u 2.49 | 179.0 | — |
+| `3348298` (fix 1 only) | — | — | 181.0 | 32.8 |
+| `3348774` (all fixes) | 0.0% | 31% at u 2.5, chi 0.61 | 227.6 | 68.5 |
+
+The walls now block flow. The remaining bypass is in the one-cell rows beside each wall: within one cell the open corners between a stick tip and the wall connect across the sheet, which the resolved geometry does not allow. Solid cells roughly double the HYPRE iteration count.
+
 ## Durable data
 
 Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.
