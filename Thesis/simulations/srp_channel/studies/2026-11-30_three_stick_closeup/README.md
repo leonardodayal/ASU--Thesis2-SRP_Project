@@ -1,0 +1,57 @@
+# Three-Stick Close-Up Study
+
+This advisor-directed study isolates three recentered sticks to resolve the flow at the downstream porous edge more finely. It is a new configuration intended to explain the `u_x` peak near `x=2.03`; it is not expected to reproduce the prior eight-stick solution.
+
+## Frozen geometry and boundaries
+
+- Streamwise domain: `x = 1` to `3` (`X origin = 1`, `Lx = 2`).
+- Square cropped cross-section: `Ly = Lz = 0.375`.
+- Stick centers: `y = -0.125, 0, +0.125` (`Rod count = 3`, `Rod center span = 0.25`).
+- Provisional stick axes: `0.105` in `y` and `0.060` in `x`.
+- Two complete internal separators plus one half-separator at each cropped side boundary. Their full `y` width and `x` depth are provisionally `0.020` (2 mm with `L_ref=0.10 m`); each boundary retains the physical 1 mm half that lies inside the crop.
+- Slip boundaries on both artificial transverse pairs (`y` and `z`); prescribed inflow at `x=1` and outflow at `x=3`.
+- True transverse slip requires the HYPRE pressure solver. Build with `PRESSURE_SOLVER=HYPRE`; the historical wall cases continue to default to FFT.
+
+## Constant-ratio grid sequence
+
+| Grid | Cells | `dx` | `dy` | `dz` |
+|---|---:|---:|---:|---:|
+| G1 | `192 x 48 x 48` | `0.0104167` | `0.0078125` | `0.0078125` |
+| G2 | `384 x 96 x 96` | `0.00520833` | `0.00390625` | `0.00390625` |
+| G3 | `768 x 192 x 192` | `0.00260417` | `0.001953125` | `0.001953125` |
+
+Every direction refines by `r=2`. The G3 streamwise spacing is twice as fine as the previous eight-stick G3 case. Production horizons remain pending smoke timing and a close-up convergence check; the tracked inputs deliberately stop after two steps.
+
+## Visualization and pressure outputs
+
+Use `../2026-11-11_eight_stick_gci/render_advisor_xcuts.py`. It filters to `wall_vf >= 0.5`, omits padding/outer-wall cells, renders `u_x`, `u_y`, and `porous_mask`, shows the visible `y-z` coordinate scale, and marks `(y,z)=(0,0)`. Add tightly spaced downstream-edge cuts before production rendering.
+
+Pressure convergence must use matched active/control runs and physical conversion `Delta p = Delta p* rho_ref U_ref^2`, with `rho_ref=1.204 kg/m^3` and `U_ref=0.20 m/s`, so the current pressure scale is `0.04816 Pa`. The packed-filter measurements used to set permeability are a calibration cross-check, not independent validation.
+
+## Verification gates
+
+1. Build the unchanged historical FFT configuration and pass existing tests.
+2. Build the close-up configuration with HYPRE.
+3. Run `input.g1.smoke`; verify three equal represented areas, two internal walls, four transverse slip boundaries, finite diagnostics, and negligible mass imbalance.
+4. Only after the smoke passes, create mature active/control runs with useful 3D final states.
+
+## Superseded rectangular-domain evidence — 2026-11-30
+
+The jobs below used `Ly=0.375`, `Lz=1.0`. They established the nonperiodic HYPRE/GMRES implementation and plotting mechanics, but they do **not** validate the corrected square close-up geometry and cannot be used for production timing or physical interpretation. The corrected inputs use `Ly=Lz=0.375` and require a new smoke and timing run.
+
+Corrected square-domain smoke job `2768073` passed numerical and visual checks. Corrected 16-rank timing job `2768237` completed 100 steps in 34 solver seconds with every pressure residual below `1e-10`; its linear 40,000-step projection is approximately 3.8 solver-hours.
+
+- Initial job `2766472` exposed an invalid HYPRE default (`maxit=0`) and is not accepted as solver evidence.
+- Corrected job `2766598` used executable SHA-256 `e124bebe7d19434c850a469312f7f8e64a0c61dec8b3caf2ec8db8dd78237eff`, four ranks, `Pressure iteration=100`, and `Pressure tolerance=1e-8`.
+- It completed two steps with exit code `0`; HYPRE converged in 19-20 iterations, final mass-flow error was `8.88178e-16`, and no failure markers were found.
+- All three represented areas are equal at `4.9475034078e-3`, each `-0.0102066%` from the analytic ellipse. The three flow bands are exactly `0.125` wide over `y=-0.1875` to `0.1875`.
+- The grid reports `periodic = FxFxF`, confirming true transverse slip rather than periodic wrapping.
+- The 26 MB Ensight dataset contains two states with geometry, wall volume fraction, porous mask, mesh mask, pressure, and velocity. It is retained locally under ignored `paraview_data/g1_smoke` and in Sol scratch at `/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_smoke_2766598`.
+- Visual QA confirms three centered porous bands, two internal thin separators, no outer walls, coordinate scales, and the origin marker. The final time `t*=0.0002` is startup-only.
+- Four-rank PCG timing job `2767035` completed 100 steps but stalled above the requested pressure tolerance on some projections (final residual `6.65674e-4` versus `1e-10`); it is rejected as pressure-convergence evidence.
+- The close-up HYPRE factory now uses PFMG-preconditioned GMRES. Validation job `2767257` completed 100 steps in 67 solver seconds: maximum evolved CFL `0.127576`, evolved divergence `1.56211e-9`, mass-flow error `7.84558e-15`, pressure residual `9.81491e-11`, and pressure iterations `28`. Those residuals were independently checked from monitor column 11. The batch gate was corrected to use that column before 16-rank timing job `2767596`; the executable SHA-256 is `ac16018fe2526607a1375e894d3526fdd343809c44ff9f52620937870af63906`.
+- Sixteen-rank job `2767596` started after 18 seconds in queue and completed 100 steps in 18 solver seconds (`1:24` batch). It passed the corrected residual gate with maximum pressure error `9.81408e-11`, evolved divergence `1.56213e-9`, and mass error `4.58892e-15`. This rate projects to about two solver-hours for 40,000 steps.
+
+## Durable data
+
+Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.

@@ -1,5 +1,41 @@
 # To-Do List (Leonardo Dayal)
 
+- **Suspected separator leakage (2026-12-07, provisional):** Review indicates immersed dividers/closures may pass flow (no zero-VF masking; forcing precedes projection), matching jets behind walls in close-up plots. Measure divider face flux on G2 `3027107`, then test `allow_zero_vf=.true.` (HYPRE) before trusting pressure drops or GCI.
+
+- **G2 local dataset verified:** `3027107` transfer checksum-matches Sol and the final state rendered successfully. Copy to AppleONLY when mounted; strict pressure gate and matched control remain unresolved.
+
+- **G2 mature active reached end:** `3027107` wrote final fields at `t*=4` but failed strict pressure gate (9686 misses, max `2.72216e-9`). Sol Ensight 203 MB; local transfer started, verify completeness and archive externally when AppleONLY is mounted. Mean total drop `243.635` over `t*=3-4` at monitor precision; provisional, no matched control.
+
+- **G2 cap sensitivity result:** `3040183` reached 2500 steps but failed strict pressure gate (892 misses at 500 cap). Matched 200-cap run had 871 misses; all 2500 reported total pressure values match at printed precision. More iterations alone did not resolve the gate; field sensitivity remains untested.
+
+- **G2 cap sensitivity:** `3040183` pending, 500 iterations to `t*=0.25`; compare with the same period of `3027107`. Existing run has no visible restart checkpoint. G1 symmetry/time-resolved wake analysis remains pending.
+
+- **G3 startup diagnostic passed:** `3035497` completed exit 0 at `1e-11`; maximum divergence `9.89249e-9`, residual `9.97561e-12`, solver 16:02. Assess mature-run cost and tolerance sensitivity before production. G2 currently has strict pressure-gate misses despite low divergence.
+
+- **G3 diagnostic preliminary:** `3035497` step 1 divergence `9.89249e-9` at `1e-11` pressure tolerance versus `2.35777e-7` at `1e-10`. Await completion and full monitor review.
+
+- **G3 startup diagnostic:** `3035497` tests whether tightening the pressure tolerance to `1e-11` reduces step-1 divergence; compare against `3033310` before considering a full run.
+
+- **G3 128-rank result:** `3033310` completed 100 steps in 14:10 solver time but failed the step-1 divergence gate (`2.35777e-7`). It is 2.20x faster than 64 ranks; investigate startup and resource limits before production.
+
+- **G3 scaling:** 128-rank smoke `3033310` submitted. Compare timing and startup divergence with 64-rank `3027108`.
+
+- **G3 smoke failed divergence gate:** `3027108` reached 100 steps; only step 1 exceeded `1e-7` (maximum `2.35777e-7`). Pressure residuals passed. Solver elapsed 31:13 at 64 ranks, approximately 208 hours under a linear 40,000-step projection. Investigate startup divergence and scaling before mature G3.
+
+- **G2/G3 underway:** G2 mature active `3027107` and G3 100-step sizing `3027108` submitted on 64 ranks. Verify and archive G2 fields; review G3 timing and gates before production.
+
+- **G2 64-rank timing passed:** `3026313` exit 0, solver 1:51 per 100 steps, 1.60x faster than 32 ranks but approximately 25% more core-hours. Verify mature output and strict-solver acceptance before production; 12.3-hour linear projection is provisional.
+
+- **G2 64-rank timing:** Job `3026313` submitted. Review exit, numerical gates, elapsed solver time and core-hours against `3025656`.
+
+- **G2 32-rank timing passed:** `3025656` completed exit 0 in 2:58 solver time for 100 steps, versus 8:20 at 16 ranks. Max residual `9.94952e-11`, evolved divergence `1.18126e-8`, mass error `1.53951e-14`. Review 64-rank scaling and mature-output settings before production.
+
+- **G2 scaling test:** Corrected Sol gate verified; 32-rank timing job `3025656` submitted. Compare solver time, diagnostics and core-hours against 16-rank `3024506`.
+
+- **G2 smoke review:** `3024506` completed all steps and passed evolved pressure, divergence, and mass checks on independent review, but failed the stale Sol timestep-zero divergence gate. Sync the corrected local script before 32/64-rank scaling tests; 16-rank solver time was 8:20 per 100 steps.
+
+- **G2 close-up smoke submitted:** Job `3024506` tests the corrected half-separator geometry for 100 steps on 16 ranks at the original `1e-10` pressure tolerance. Check numerical gates, runtime, and memory before production.
+
 Based on the meeting with Justin Flory and Marcus Herrmann.
 
 **Priority:** Finish the remaining hydrodynamic diagnostics while physical geometry and calibration data are pending, then calibrate and validate the pressure-drop model before adding adsorption.
@@ -65,6 +101,29 @@ Based on the meeting with Justin Flory and Marcus Herrmann.
 - **Advisor x-normal cuts complete:** Ten final-time G3 contour plots cover `x = 1.00`, `1.97`, `2.00`, `2.03`, and `3.00` for both `u_x` and `u_y`. The outer cuts match the pressure-sampling planes; the sets use shared component scales and identical framing. Send the plots to Marcus and record his interpretation or requested changes.
 - **Preserve highest-fidelity fields:** Every new maximum-resolution or more physically complete run must save at least one mature 3D state and be copied from scratch to durable storage after verification. Record the path and size, but do not commit large generated fields.
 - **Ellipse post-processing ready:** The ParaView renderer now uses the true final state and writes mask, contour, mesh/wall, pressure, and velocity-magnitude images. The three-grid calculator aligns matched timestep and physical-time samples, reports observed order, Richardson extrapolation, GCI, and asymptotic ratio, and rejects invalid grid sequences. Six focused GCI tests and two porous-resistance regressions pass locally.
+- **November 30 advisor direction:** Prepare a finer three-stick close-up over `x=1-3`, reduce the provisional separator depth/thickness, change the artificial crop boundary to slip, render the porous medium on the existing cut locations, exclude ghost/padding cells and outer walls from interior contour views, label the slice coordinates and origin, emphasize `u_x` rather than velocity magnitude, and add verified close-ups plus a physical-unit pressure-convergence/experiment table to the advisor deck. The slice renderer applies the interior-cell filter, writes porous-mask cuts, shows global `y-z` rulers, and marks `(y,z)=(0,0)`. The topology decision is resolved as three recentered sticks with slip on both transverse boundary pairs. See [`../SupportingDocuments/Nov30Meeting.md`](../SupportingDocuments/Nov30Meeting.md).
+- **Three-stick G1 solver gate passed:** The recentered `x=1-3` close-up uses centers `-0.125,0,0.125`, two `0.020 x 0.020` provisional separators, no outer closures, and true slip on both `y` and `z` boundary pairs through HYPRE. Corrected smoke job `2766598` verified the geometry and complete visualization output. PCG timing job `2767035` was rejected for pressure-residual stalls; PFMG-preconditioned GMRES jobs `2767257` and `2767596` passed the `1e-10` pressure checks. The 16-rank run completed 100 steps in 18 solver seconds and projects to about two solver-hours for 40,000 steps. Next launch and verify the mature active/control horizon pair.
+- **Close-up storage prepared:** Preserve verified fields, monitors, and figures under `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup`; record checksums and paths in the repository without committing generated fields.
+- **Close-up archive synchronized:** All 91 currently available close-up files are on the SSD and pass the recorded SHA-256 manifest. If the SSD is absent, save locally under the ignored study-data path and synchronize when it reconnects.
+- **Square-domain correction required:** Visual review found that the first close-up smoke retained `Lz=1.0` with `Ly=0.375`. Inputs now use the required square cross-section `Ly=Lz=0.375`; earlier close-up jobs and renders are labeled superseded. Verify replacement smoke job `2768073` before rerunning timing or production.
+- **Square-domain smoke passed:** Job `2768073` numerically and visually verifies `Ly=Lz=0.375`, equal transverse spacing, three equal sticks, two thin separators, slip boundaries, and complete fields. Corrected timing job `2768237` is submitted; do not reuse rectangular-domain timing.
+- **Square-domain timing passed:** Job `2768237` completed 100 steps on 16 ranks in 34 solver seconds with every pressure residual below `1e-10`, CFL `0.127577`, evolved divergence `3.69634e-9`, and mass error `1.53951e-14`. Prepare the mature active/control pair with useful final 3D output and an approximately 3.8-hour solver projection per 40,000-step case.
+- **Mature G1 pair correction:** Job `2768419` was cancelled after the terminal dashboard showed serialized job steps and an over-tolerance control pressure solve at the 200-iteration cap. The script now requests exact 16-rank steps and permits 500 iterations. Run a short corrected control validation before resubmitting the pair.
+- **Control validation running:** Job `2768967` tests the square-domain zero-resistance control for 100 steps on 16 ranks with 500 pressure iterations and a hard `1e-10` residual gate. Resubmit the mature G1 pair only if it passes.
+- **Control validation failed strict residual gate:** Job `2768967` finished 100 steps but three solves reached 500 iterations at `1.07-1.34e-10`. Stability and conservation passed. Repeat with a 1000-iteration allowance before mature-pair submission.
+- **Control tolerance validated and mature pair resubmitted:** Job `2769301` passed at `1e-9` with at most 32 iterations, divergence `7.88322e-9`, mass error `1.55925e-14`, and unchanged recorded pressure drop. Mature G1 pair `2769460` is pending with exact concurrent job steps.
+- **Mature G1 members running independently:** Pair job `2769460` was cancelled when Slurm again serialized its steps. Active `2770135` and control `2770136` are now separate 16-rank jobs and began together on `sc017`; monitor both in the multi-job dashboard.
+- **Active input correction:** Job `2770135` failed before integration because final-field output lacked the required period. Added `Ensight output period : 4`; leave healthy control `2770136` running and resubmit only active.
+- **Corrected active running:** Replacement active `2770290` is running alongside control `2770136`; monitor both and preserve the active final fields after completion.
+- **Control efficiency correction:** `2770136` was cancelled after its near-zero steady RHS pinned the relative solver at 500 iterations despite `6.5e-14` divergence and `1.0e-14` mass error. Restart control at `1e-8` with explicit divergence and conservation gates; leave healthy active `2770290` untouched.
+- **Control stopping sensitivity required:** Replacement `2772665` also pinned at 200 iterations and projected past six hours despite machine-scale divergence/mass error and stable pressure. It was cancelled at 50.7%; test `1e-6`/100 iterations against the tighter runs before restarting the control horizon. Active `2770290` remains running.
+- **`1e-6` sensitivity failed divergence gate:** Job `2783257` preserved pressure drop and mass balance with at most 19 iterations, but startup divergence `1.30628e-5` exceeded the declared `1e-7` ceiling. Do not restart control until the stopping/acceptance criterion is explicitly resolved; first preserve the nearly complete active run.
+- **Mature G1 active fields preserved:** `2770290` reached `t*=4` with complete fields, final divergence `4.48149e-13`, maximum divergence `2.25834e-8`, and mass error `1.38161e-14`; its Slurm failure is the post-run relative-residual gate. Local/SSD copies and mature renders are verified. Largest `u_x` appears at artificial slip side boundaries, so resolve crop-edge influence and control stopping before G2/G3.
+- **Boundary half-separator fix submitted:** The edge jets came from two unintended 1 mm fluid gaps where the crop omitted the inside halves of 2 mm separators. The geometry now includes those half-separators, and strict `1e-10`/200-iteration pressure settings are restored. Verify smoke `2786827` and renders before any mature rerun.
+- **Boundary half-separator smoke passed:** Job `2786827` passed strict pressure, divergence, mass, field, and visual checks; the side gaps/jets are gone. Its verified local/SSD archive is complete. Timing job `2787205` now gates the corrected mature rerun.
+- **Interior-only plotting corrected:** The previous `wall_vf>=0.5` filter included wall cut cells and showed misleading red bands. The renderer now uses `wall_vf>=0.999999`; the smoke `u_x` maximum falls from `1.49649` to `1.28300`. Use only the new interior-only contours.
+- **Strict corrected timing accepted:** `2787205` completed 100 steps with residual below `1e-10`, evolved divergence `1.58285e-9`, and mass error `1.53951e-14`. Its exit `1` was only a gate bug that included timestep 0; scripts now check divergence for timestep `>0`. Submit the strict mature active rerun.
+- **Strict mature active submitted:** Half-separator job `2887304` is pending on 16 ranks with mature final fields and restored `1e-10`/200 pressure settings. Verify it before control/G2/G3 work.
 - **Next milestone:** Review G3 pressure/velocity renders against G1, investigate the oscillatory sequence spatially, and copy the 1.6 GB dataset to external or backed-up storage. Keep G4 paused.
 - **Current blockers for physical predictions:** Filled pocket thickness, seal airtightness, complete holder/test-section dimensions and operating conditions, sheet alignment/spacing, paired baseline and bead-filled numeric data, run-to-mesh mapping, and uncertainty metadata are still outstanding.
 

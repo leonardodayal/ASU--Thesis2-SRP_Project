@@ -21,20 +21,34 @@ contains
       use sgrid_class, only: sgrid,cartesian
       implicit none
       type(sgrid) :: grid
-      integer :: i,j,k,l,m,nx,ny,nz,npad,n_rods,n_sheets
-      real(WP) :: Lx,Ly,Lz,dy,dz,Ly_grid,Lz_grid
+      integer :: i,j,k,l,l_start,l_end,m,nx,ny,nz,npad,n_rods,n_sheets
+      real(WP) :: Lx,Ly,Lz,x_origin,dy,dz,Ly_grid,Lz_grid
       real(WP) :: rod_diameter,rod_thickness,rod_span,sheet_x,stack_center_x,sheet_spacing
       real(WP) :: separator_thickness,separator_depth,separator_y,divider_gib
       real(WP) :: divider_ylo,divider_yhi,divider_height
-      character(len=32) :: porous_geometry
+      character(len=32) :: porous_geometry,lateral_boundary
+      logical :: y_periodic,z_periodic
       real(WP), dimension(:), allocatable :: x,y,z
 
       ! Lx, Ly, and Lz describe the open passage. Extra cells outside Ly and
       ! Lz provide a periodic padding region for NGA2's FFT pressure solver.
       call param_read('Lx',Lx); call param_read('nx',nx); allocate(x(nx+1))
+      call param_read('X origin',x_origin,default=0.0_WP)
       call param_read('Ly',Ly); call param_read('ny',ny); allocate(y(ny+1))
       call param_read('Lz',Lz); call param_read('nz',nz); allocate(z(nz+1))
       call param_read('Wall padding cells',npad)
+      call param_read('Lateral boundary',lateral_boundary,default='wall')
+      select case (trim(lateral_boundary))
+      case ('wall')
+         y_periodic=.true.
+         z_periodic=.true.
+      case ('slip')
+         if (npad.ne.0) error stop 'Slip lateral boundary requires zero wall-padding cells'
+         y_periodic=.false.
+         z_periodic=.false.
+      case default
+         error stop 'Lateral boundary must be wall or slip'
+      end select
 
       if (ny.le.2*npad.or.nz.le.2*npad) error stop 'Wall padding leaves no open-channel cells'
       dy=Ly/real(ny-2*npad,WP)
@@ -43,7 +57,7 @@ contains
       Lz_grid=Lz+2.0_WP*real(npad,WP)*dz
 
       do i=1,nx+1
-         x(i)=real(i-1,WP)/real(nx,WP)*Lx
+         x(i)=x_origin+real(i-1,WP)/real(nx,WP)*Lx
       end do
       do j=1,ny+1
          y(j)=real(j-1,WP)/real(ny,WP)*Ly_grid-0.5_WP*Ly_grid
@@ -55,7 +69,7 @@ contains
       ! The x direction carries the imposed flow.  Periodicity in y and z is a
       ! numerical property of the padded grid, not a physical open boundary.
       grid=sgrid(coord=cartesian,no=2,x=x,y=y,z=z,&
-      &          xper=.false.,yper=.true.,zper=.true.,name='srp_channel')
+      &          xper=.false.,yper=y_periodic,zper=z_periodic,name='srp_channel')
 
       create_cfg: block
          use parallel, only: group
@@ -119,10 +133,11 @@ contains
                call param_read('Sheet spacing',sheet_spacing)
                call param_read('Stack center x',stack_center_x)
             end if
+            l_start=0; l_end=n_rods
             do m=1,n_sheets
                sheet_x=stack_center_x+(real(m-1,WP)-&
                &       0.5_WP*real(n_sheets-1,WP))*sheet_spacing
-               do l=0,n_rods
+               do l=l_start,l_end
                   if (l.eq.0) then
                      divider_ylo=-0.5_WP*Ly
                      divider_yhi=-0.5_WP*rod_span-0.5_WP*rod_diameter

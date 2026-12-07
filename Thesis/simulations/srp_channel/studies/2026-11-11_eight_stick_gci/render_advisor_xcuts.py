@@ -18,17 +18,23 @@ from paraview.simple import (
     SaveScreenshot,
     Show,
     Slice,
+    Sphere,
     Text,
+    Threshold,
 )
 from vtk.util.numpy_support import vtk_to_numpy
 
 
 CUTS = (
-    ("upstream", 1.00),
+    ("upstream", 1.000001),
     ("start", 1.97),
     ("middle", 2.00),
+    ("near_end_upstream", 2.025),
     ("end", 2.03),
-    ("downstream", 3.00),
+    ("near_end_downstream", 2.035),
+    ("recovery_1", 2.04),
+    ("recovery_2", 2.05),
+    ("downstream", 2.999999),
 )
 
 
@@ -68,6 +74,13 @@ def new_view():
     view.Background = [1.0, 1.0, 1.0]
     view.OrientationAxesVisibility = 1
     view.CameraParallelProjection = 1
+    view.AxesGrid.Visibility = 1
+    view.AxesGrid.ShowGrid = 1
+    view.AxesGrid.ShowTicks = 1
+    view.AxesGrid.GridColor = [0.75, 0.75, 0.75]
+    view.AxesGrid.XTitle = "x"
+    view.AxesGrid.YTitle = "y"
+    view.AxesGrid.ZTitle = "z"
     return view
 
 
@@ -116,14 +129,27 @@ def render_set(slices, array_name, title, value_range, output):
         scalar_bar.ComponentTitle = ""
 
         caption = Text()
-        caption.Text = f"{label.capitalize()} cut: x = {x_position:.2f}"
+        caption.Text = f"{label.replace('_', ' ').capitalize()} cut: x = {x_position:.3f}"
         caption_display = Show(caption, view)
         caption_display.WindowLocation = "Upper Left Corner"
         caption_display.FontSize = 22
         caption_display.Color = [0.0, 0.0, 0.0]
 
+        origin = Sphere(Center=[x_position, 0.0, 0.0], Radius=0.006)
+        origin_display = Show(origin, view)
+        origin_display.Representation = "Surface"
+        origin_display.AmbientColor = [0.85, 0.0, 0.0]
+        origin_display.DiffuseColor = [0.85, 0.0, 0.0]
+
+        origin_label = Text()
+        origin_label.Text = "red marker: (y, z) = (0, 0)"
+        origin_label_display = Show(origin_label, view)
+        origin_label_display.WindowLocation = "Lower Left Corner"
+        origin_label_display.FontSize = 18
+        origin_label_display.Color = [0.0, 0.0, 0.0]
+
         set_x_normal_camera(view, x_position)
-        filename = f"{index:02d}_{label}_x_{x_position:.2f}_{array_name}.png"
+        filename = f"{index:02d}_{label}_x_{x_position:.3f}_{array_name}.png"
         SaveScreenshot(
             str(output / filename),
             view,
@@ -131,6 +157,17 @@ def render_set(slices, array_name, title, value_range, output):
             TransparentBackground=0,
         )
         Hide(cut, view)
+
+
+def interior_cells(source):
+    interior = Threshold(Input=source)
+    interior.Scalars = ["CELLS", "wall_vf"]
+    # Retain only fully fluid cells.  A 0.5 cutoff includes immersed-boundary
+    # cut cells, whose stored velocity is not an interior-fluid contour value.
+    interior.LowerThreshold = 0.999999
+    interior.UpperThreshold = 1.0
+    interior.UpdatePipeline()
+    return interior
 
 
 def main():
@@ -141,20 +178,22 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
 
     reader = EnSightReader(CaseFileName=str(args.case.resolve()))
-    reader.CellArrays = ["velocity"]
+    reader.CellArrays = ["velocity", "wall_vf", "porous_mask"]
     final_time = reader.TimestepValues[-1] if reader.TimestepValues else 0.0
     animation = GetAnimationScene()
     animation.UpdateAnimationUsingDataTimeSteps()
     animation.AnimationTime = final_time
     reader.UpdatePipeline(time=final_time)
 
-    velocity_x = Calculator(Input=reader)
+    interior = interior_cells(reader)
+
+    velocity_x = Calculator(Input=interior)
     velocity_x.AttributeType = "Cell Data"
     velocity_x.ResultArrayName = "velocity_x"
     velocity_x.Function = "velocity_X"
     velocity_x.UpdatePipeline(time=final_time)
 
-    velocity_y = Calculator(Input=reader)
+    velocity_y = Calculator(Input=interior)
     velocity_y.AttributeType = "Cell Data"
     velocity_y.ResultArrayName = "velocity_y"
     velocity_y.Function = "velocity_Y"
@@ -162,6 +201,7 @@ def main():
 
     x_slices = make_slices(velocity_x)
     y_slices = make_slices(velocity_y)
+    porous_slices = make_slices(interior)
 
     x_range = combined_range(x_slices, "velocity_x")
     y_minimum, y_maximum = combined_range(y_slices, "velocity_y")
@@ -170,12 +210,19 @@ def main():
 
     render_set(x_slices, "velocity_x", "x velocity", x_range, args.output / "velocity_x")
     render_set(y_slices, "velocity_y", "y velocity", y_range, args.output / "velocity_y")
+    render_set(
+        porous_slices,
+        "porous_mask",
+        "porous volume fraction",
+        (0.0, 1.0),
+        args.output / "porous_mask",
+    )
 
     print(f"final time: {final_time:g}")
     print(f"x-velocity shared range: [{x_range[0]:.12g}, {x_range[1]:.12g}]")
     print(f"y-velocity shared range: [{y_range[0]:.12g}, {y_range[1]:.12g}]")
     for label, x_position in CUTS:
-        print(f"cut {label}: x={x_position:.2f}")
+        print(f"cut {label}: x={x_position:.3f}")
 
 
 if __name__ == "__main__":

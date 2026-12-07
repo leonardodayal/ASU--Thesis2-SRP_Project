@@ -7,9 +7,9 @@
 module simulation
    use precision,         only: WP
    use geometry,          only: cfg
-   use fft2d_class,       only: fft2d
    use ddadi_class,       only: ddadi
    use incomp_class,      only: incomp
+   use linsol_class,      only: linsol
    use timetracker_class, only: timetracker
    use ensight_class,     only: ensight
    use event_class,       only: event
@@ -19,7 +19,7 @@ module simulation
 
    type(incomp),      public :: fs
    type(timetracker), public :: time
-   type(fft2d),       public :: ps
+   class(linsol), allocatable, public :: ps
    type(ddadi),       public :: vs
 
    type(ensight) :: ens_out
@@ -99,6 +99,38 @@ contains
       logical :: isIn
       isIn=(i.eq.pg%imax+1)
    end function right_of_domain
+
+   function bottom_of_domain(pg,i,j,k) result(isIn)
+      use pgrid_class, only: pgrid
+      class(pgrid), intent(in) :: pg
+      integer, intent(in) :: i,j,k
+      logical :: isIn
+      isIn=(j.eq.pg%jmin)
+   end function bottom_of_domain
+
+   function top_of_domain(pg,i,j,k) result(isIn)
+      use pgrid_class, only: pgrid
+      class(pgrid), intent(in) :: pg
+      integer, intent(in) :: i,j,k
+      logical :: isIn
+      isIn=(j.eq.pg%jmax+1)
+   end function top_of_domain
+
+   function back_of_domain(pg,i,j,k) result(isIn)
+      use pgrid_class, only: pgrid
+      class(pgrid), intent(in) :: pg
+      integer, intent(in) :: i,j,k
+      logical :: isIn
+      isIn=(k.eq.pg%kmin)
+   end function back_of_domain
+
+   function front_of_domain(pg,i,j,k) result(isIn)
+      use pgrid_class, only: pgrid
+      class(pgrid), intent(in) :: pg
+      integer, intent(in) :: i,j,k
+      logical :: isIn
+      isIn=(k.eq.pg%kmax+1)
+   end function front_of_domain
 
    subroutine update_diagnostics
       use mpi_f08,  only: MPI_ALLREDUCE,MPI_SUM
@@ -335,7 +367,8 @@ contains
       ! Build the NGA2 flow solver, then layer the SRP porous geometry and
       ! application diagnostics onto the generic incompressible-flow objects.
       create_flow_solver: block
-         use incomp_class, only: bcond,dirichlet,clipped_neumann
+         use incomp_class, only: bcond,dirichlet,clipped_neumann,slip
+         use pressure_solver_factory, only: pressure_solver_init
          use messager,     only: log
          use mpi_f08,      only: MPI_ALLREDUCE,MPI_INTEGER,MPI_SUM
          use parallel,     only: MPI_REAL_WP
@@ -351,7 +384,7 @@ contains
          real(WP) :: default_sheet_pressure_offset,nominal_rod_area,max_area_error
          real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area
          integer, dimension(:,:), allocatable :: my_partial_cells,partial_cells
-         character(len=32) :: porous_geometry
+         character(len=32) :: porous_geometry,lateral_boundary
          character(len=160) :: message
 
          fs=incomp(cfg=cfg,name='SRP open channel')
@@ -388,12 +421,25 @@ contains
          if (mesh_linear_resistance.lt.0.0_WP.or.mesh_quadratic_resistance.lt.0.0_WP) &
          &  error stop 'Mesh resistance coefficients must be nonnegative'
          mesh_darcy_coeff=0.0_WP; mesh_forchheimer_coeff=0.0_WP
+         call param_read('Lateral boundary',lateral_boundary,default='wall')
+         if (trim(lateral_boundary).eq.'slip') then
+            call fs%add_bcond(name='bottom_slip',type=slip,&
+            &  locator=bottom_of_domain,face='y',dir=-1,canCorrect=.false.)
+            call fs%add_bcond(name='top_slip',type=slip,&
+            &  locator=top_of_domain,face='y',dir=+1,canCorrect=.false.)
+            call fs%add_bcond(name='back_slip',type=slip,&
+            &  locator=back_of_domain,face='z',dir=-1,canCorrect=.false.)
+            call fs%add_bcond(name='front_slip',type=slip,&
+            &  locator=front_of_domain,face='z',dir=+1,canCorrect=.false.)
+         else if (trim(lateral_boundary).ne.'wall') then
+            error stop 'Lateral boundary must be wall or slip'
+         end if
          call fs%add_bcond(name='inflow', type=dirichlet,&
          &                 locator=left_of_domain,face='x',dir=-1,canCorrect=.false.)
          call fs%add_bcond(name='outflow',type=clipped_neumann,&
          &                 locator=right_of_domain,face='x',dir=+1,canCorrect=.true.)
 
-         ps=fft2d(cfg=cfg,name='Pressure',nst=7)
+         call pressure_solver_init(ps,cfg)
          vs=ddadi(cfg=cfg,name='Velocity',nst=7)
          call fs%setup(pressure_solver=ps,implicit_solver=vs)
 

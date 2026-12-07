@@ -1,2 +1,7 @@
 # Thesis-owned open-channel driver
+ifeq ($(PRESSURE_SOLVER),HYPRE)
+  f90EXE_sources += pressure_solver_hypre.f90
+else
+  f90EXE_sources += pressure_solver_fft.f90
+endif
 f90EXE_sources += geometry.f90 simulation.f90

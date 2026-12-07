@@ -11,6 +11,12 @@ PROFILE   = FALSE
 DEBUG     = FALSE
 COMP      = gnu
 EXEBASE   = nga
+PRESSURE_SOLVER ?= FFT
+
+ifeq ($(PRESSURE_SOLVER),HYPRE)
+USE_HYPRE = TRUE
+USE_FFTW  = FALSE
+endif
 
 # Thesis-owned source code
 Udirs   := src
