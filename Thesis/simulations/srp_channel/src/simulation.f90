@@ -377,7 +377,7 @@ contains
          integer :: rod_fraction_samples
          real(WP) :: visc,Uin,alpha,x_start,x_end
          real(WP) :: rod_diameter,rod_thickness,rod_span,rod_y,sheet_x,cell_fraction
-         real(WP) :: inner_fraction,outer_fraction,mesh_thickness
+         real(WP) :: inner_fraction,outer_fraction,mesh_thickness,vf_open
          real(WP) :: mesh_linear_resistance,mesh_quadratic_resistance
          integer :: mesh_layer_cells
          real(WP) :: sheet_spacing,stack_center_x,sheet_pressure_offset
@@ -550,10 +550,17 @@ contains
                         ! but a positive outer mesh fraction.
                         if (outer_fraction.le.0.0_WP) cycle
                         do k=cfg%kmino_,cfg%kmaxo_
-                           if (cfg%VF(i,j,k).gt.0.5_WP) &
-                           &  chi_p(i,j,k)=max(chi_p(i,j,k),cell_fraction)
-                           if (cfg%VF(i,j,k).gt.0.5_WP.and.outer_fraction.gt.inner_fraction) &
-                           &  chi_mesh(i,j,k)=max(chi_mesh(i,j,k),outer_fraction-inner_fraction)
+                           ! Cut cells at immersed walls also carry resistance;
+                           ! otherwise a wall-stick junction becomes an open
+                           ! slot.  The fractions are of the whole cell, so
+                           ! divide by VF to weight the open part.  VF=1
+                           ! cells are unchanged.
+                           vf_open=max(cfg%VF(i,j,k),epsilon(1.0_WP))
+                           chi_p(i,j,k)=max(chi_p(i,j,k),&
+                           &  min(1.0_WP,inner_fraction/vf_open))
+                           chi_mesh(i,j,k)=max(chi_mesh(i,j,k),&
+                           &  min(1.0_WP,outer_fraction/vf_open)-&
+                           &  min(1.0_WP,inner_fraction/vf_open))
                         end do
                      end do
                   end do

@@ -52,6 +52,28 @@ Corrected square-domain smoke job `2768073` passed numerical and visual checks. 
 - The close-up HYPRE factory now uses PFMG-preconditioned GMRES. Validation job `2767257` completed 100 steps in 67 solver seconds: maximum evolved CFL `0.127576`, evolved divergence `1.56211e-9`, mass-flow error `7.84558e-15`, pressure residual `9.81491e-11`, and pressure iterations `28`. Those residuals were independently checked from monitor column 11. The batch gate was corrected to use that column before 16-rank timing job `2767596`; the executable SHA-256 is `ac16018fe2526607a1375e894d3526fdd343809c44ff9f52620937870af63906`.
 - Sixteen-rank job `2767596` started after 18 seconds in queue and completed 100 steps in 18 solver seconds (`1:24` batch). It passed the corrected residual gate with maximum pressure error `9.81408e-11`, evolved divergence `1.56213e-9`, and mass error `4.58892e-15`. This rate projects to about two solver-hours for 40,000 steps.
 
+## Cut-cell porous weighting check — 2026-12-07
+
+`measure_separator_flux.py` splits the x-flux at the stick sheet by cell type. On the existing mature fields at `x≈2`:
+
+| Run | Bypass cells | Share of flow | Mean u | Sample drop |
+|---|---|---|---|---|
+| G1 `2887304` | wall-edge cut cells, 0.5<VF<1, mean chi 0.44 | 41.5% | 2.49 | 179.57 |
+| G1 `2887304` | divider cells, VF 0.26-0.34 (no cell is solid) | 4.6% | 0.56 | |
+| G2 `3027107` | wall-edge cut cells, VF 0.45-0.49, chi forced to 0 | 10.1% | 1.62 | 243.65 |
+| G2 `3027107` | solid divider cells | 0.4% | 0.03 | |
+
+The jets behind the separators are this bypass flow. Projection leakage through solid cells is negligible.
+
+Fix 1 (`simulation.f90`): porous and mesh fractions are now applied in every cut cell, divided by the cell's fluid fraction and capped at 1. On a local G2-resolution mask check, all VF=1 cells were bit-identical to before, and the 24 cut-cell columns changed. The 12 former open-slot columns now carry chi 0.76-0.82, and porous plus mesh fills each cell (sum 1.00). On G1 no cell had both VF<=0.5 and stick inside, so fix 1 only renormalises (for example 0.58 to about 0.62). The G1 bypass is dominated by sharp-IB under-representation of the 0.02 walls (fix 2, not yet implemented).
+
+Comparison runs (submit from the updated branch on Sol):
+
+- G2, the real test of fix 1: `sbatch --ntasks=64 --time=04:00:00 closeup_g1_horizon_member.sbatch active g2 input.g2.cutcell.t025.active 2500`. This matches the first 2500 steps of `3027107`, which reported a drop of 243.596 at `t*=0.25` and was already steady at monitor precision. The strict pressure gate is expected to fail as it did for `3027107` (871 misses); judge the run on fields, divergence and mass balance.
+- G1 no-regression check: `sbatch closeup_g1_horizon_member.sbatch active g1 input.g1.horizon.active 40000`. This is identical to `2887304` apart from the code; expect only a small change.
+
+Pass criterion for fix 1: on G2 the `cut, VF<=0.5` flux falls well below 10% and the jets behind separators weaken. A higher sample drop is expected as bypass is removed.
+
 ## Durable data
 
 Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.
