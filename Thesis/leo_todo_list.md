@@ -1,6 +1,6 @@
 # To-Do List (Leonardo Dayal)
 
-- **Submit cut-cell comparison on Sol:** Pull `feature/three-stick-closeup-hypre-slip`, then submit the G2 `t*=0.25` check (`input.g2.cutcell.t025.active`, 64 ranks) and the G1 rerun of `input.g1.horizon.active`. Compare with `measure_separator_flux.py` against `3027107` and `2887304`. Fix 2 (G1 walls not solid) is still needed.
+- **Cut-cell comparison running:** G2 `3348297` (t*=0.25) and G1 `3348298` (t*=4) submitted 2026-12-07. When they finish, copy the run folders to `paraview_data/` and run `measure_separator_flux.py` against `3027107` / `2887304`. Fix 2 (G1 walls not solid) is still needed.
 
 - **Separator-jet cause measured (2026-12-07):** The jets are a cut-cell artifact, not leakage through solid walls. On G2 the wall-edge cut cells (VF<0.5) get no porous resistance and carry 10% of the flow. On G1 no divider cell is solid (min VF 0.26). Fix the chi_p rule for cut cells, make walls resolve to zero-VF cells, then re-run G1 before trusting pressure drops or GCI.
 
