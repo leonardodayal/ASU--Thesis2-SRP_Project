@@ -1,6 +1,6 @@
 # To-Do List (Leonardo Dayal)
 
-- **Suspected separator leakage (2026-12-07, provisional):** Review indicates immersed dividers/closures may pass flow (no zero-VF masking; forcing precedes projection), matching jets behind walls in close-up plots. Measure divider face flux on G2 `3027107`, then test `allow_zero_vf=.true.` (HYPRE) before trusting pressure drops or GCI.
+- **Separator-jet cause measured (2026-12-07):** The jets are a cut-cell artifact, not leakage through solid walls. On G2 the wall-edge cut cells (VF<0.5) get no porous resistance and carry 10% of the flow. On G1 no divider cell is solid (min VF 0.26). Fix the chi_p rule for cut cells, make walls resolve to zero-VF cells, then re-run G1 before trusting pressure drops or GCI.
 
 - **G2 local dataset verified:** `3027107` transfer checksum-matches Sol and the final state rendered successfully. Copy to AppleONLY when mounted; strict pressure gate and matched control remain unresolved.
 
