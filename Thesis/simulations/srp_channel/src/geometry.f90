@@ -32,6 +32,8 @@ contains
       character(len=32) :: porous_geometry,lateral_boundary
       logical :: y_periodic,z_periodic
       real(WP), dimension(:), allocatable :: x,y,z
+      real(WP), dimension(:,:), allocatable :: wall_area
+      real(WP) :: vf_floor
 
       ! Lx, Ly, and Lz describe the open passage.  In 'wall' mode, extra cells
       ! outside Ly and Lz provide a periodic padding region.
@@ -139,6 +141,9 @@ contains
                call param_read('Sheet spacing',sheet_spacing)
                call param_read('Stack center x',stack_center_x)
             end if
+            ! Fraction of each x-y cell covered by separators, accumulated
+            ! exactly from the (axis-aligned, z-invariant) rectangles.
+            allocate(wall_area(cfg%imino_:cfg%imaxo_,cfg%jmino_:cfg%jmaxo_)); wall_area=0.0_WP
             if (cfg%amRoot) then
                open(newunit=iunit,file='monitor/separator_audit.csv',status='replace',action='write')
                write(iunit,'(a)') 'sheet,divider,y_center,requested_height,effective_height,depth'
@@ -175,6 +180,16 @@ contains
                   ! floor above enlarges thin walls, changing the geometry.
                   if (cfg%amRoot) write(iunit,'(i0,",",i0,4(",",es24.16))') m,l,&
                   &  separator_y,requested_height,divider_height,separator_depth
+                  do j=cfg%jmino_,cfg%jmaxo_
+                     do i=cfg%imino_,cfg%imaxo_
+                        wall_area(i,j)=wall_area(i,j)+&
+                        &  max(0.0_WP,min(cfg%x(i+1),sheet_x+0.5_WP*separator_depth)-&
+                        &             max(cfg%x(i  ),sheet_x-0.5_WP*separator_depth))*&
+                        &  max(0.0_WP,min(cfg%y(j+1),separator_y+0.5_WP*divider_height)-&
+                        &             max(cfg%y(j  ),separator_y-0.5_WP*divider_height))/&
+                        &  (cfg%dx(i)*cfg%dy(j))
+                     end do
+                  end do
                   do k=cfg%kmino_,cfg%kmaxo_
                      do j=cfg%jmino_,cfg%jmaxo_
                         do i=cfg%imino_,cfg%imaxo_
@@ -192,15 +207,37 @@ contains
          end if
          call cfg%calculate_normal()
          if (pressure_solver_name.eq.'HYPRE') then
+            call cfg%calculate_vf(method=sharp,allow_zero_vf=.true.)
+            vf_floor=0.0_WP
+         else
+            call cfg%calculate_vf(method=sharp,allow_zero_vf=.false.)
+            vf_floor=epsilon(1.0_WP)
+         end if
+         if (allocated(wall_area)) then
+            ! Exact fluid fraction in separator cut cells.  The sharp
+            ! reconstruction from cell-centred Gib misjudges thin rectangles on
+            ! coarse grids (G1: VF 0.94 where 28% of a cell is wall, 0.26-0.34
+            ! inside 0.02 walls), which distorts the porous weighting and open
+            ! area at stick-wall junctions.  Channel-wall padding cells keep
+            ! their sharp value; passage cells meet the channel wall on faces.
+            do k=cfg%kmino_,cfg%kmaxo_
+               do j=cfg%jmino_,cfg%jmaxo_
+                  do i=cfg%imino_,cfg%imaxo_
+                     if (wall_area(i,j).le.0.0_WP) cycle
+                     if (npad.gt.0.and.(abs(cfg%ym(j)).gt.0.5_WP*Ly.or.&
+                     &   abs(cfg%zm(k)).gt.0.5_WP*Lz)) cycle
+                     cfg%VF(i,j,k)=max(1.0_WP-min(wall_area(i,j),1.0_WP),vf_floor)
+                  end do
+               end do
+            end do
+         end if
+         if (pressure_solver_name.eq.'HYPRE') then
             ! Staircase-solid walls: the sharp reconstruction alone leaves thin
             ! walls partly fluid on coarse grids (VF>0 everywhere), so flow
             ! passes through them.  Cells whose centre lies inside a wall are
             ! made fully solid (VF=0), which NGA2 removes from the momentum and
             ! pressure systems.  HYPRE handles such masked cells; FFT cannot.
-            call cfg%calculate_vf(method=sharp,allow_zero_vf=.true.)
             where (cfg%Gib.gt.0.0_WP) cfg%VF=0.0_WP
-         else
-            call cfg%calculate_vf(method=sharp,allow_zero_vf=.false.)
          end if
       end block create_rectangular_walls
 

@@ -96,6 +96,10 @@ These apply to runs built after commit `bcc19be`. The two comparison jobs above 
 
 The walls now block flow. Solid cells roughly double the HYPRE iteration count. A junction fix (full porous resistance in cells where a stick tip meets a wall) was implemented and tested locally on 2026-12-07, then rejected. Smeared porosity already sums the stick chord in series along each cell row, and with the true wall fraction the G1-G3 tip rows come out at about 0.75 of the exact point-contact conductance; the fix lowered this to 0.62-0.74 and also over-resisted 672 interior eight-stick cells. High flow at the tips is largely physical for an idealised ellipse touching a wall at a point (the chord goes to zero). The remaining numerical error is the fluid fraction in wall cut cells: on G1 the sharp reconstruction gives VF 0.94-0.95 where about 28% of the cell is wall (true VF about 0.72), which raises the junction-row conductance by roughly 1.4-1.9x. Candidate next fix: exact rectangle-overlap fluid fraction in separator cut cells. Rejected patch kept outside the repo.
 
+### Exact separator fluid fraction — 2026-12-07
+
+In cells cut by a separator or closure, `geometry.f90` now sets VF to 1 minus the exact rectangle-overlap fraction, replacing NGA2's sharp reconstruction there. HYPRE builds still make cells whose centre lies inside a wall fully solid. On G1 the junction cell next to each stick tip goes from VF 0.939 to the exact 0.731, and its porous weighting from 0.62 to 0.80. Local initialization checks match the analytic overlap to 1e-5; all cells away from separators are unchanged. Not yet run on Sol.
+
 ## Durable data
 
 Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.

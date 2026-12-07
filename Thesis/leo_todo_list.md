@@ -1,5 +1,7 @@
 # To-Do List (Leonardo Dayal)
 
+- **Exact separator VF implemented (local only):** Pull onto Sol only after G2 `3349306` starts, then run a G1 HYPRE smoke and compare tip-row flux with `3348774`.
+
 - **Review-fix smoke passed (3348774); G2 smoke `3349306` running:** Walls block flow and G1 passes all gates. The 31% tip-row flow is largely physical for point-contact ellipses; the numerical part is the sharp-IB fluid fraction in wall cut cells (0.94 vs about 0.72 on G1). Decide whether to compute exact wall-overlap VF there, and whether the real stick-seal contact should be modelled with finite width. Junction chi=1 fix tested and rejected.
 
 - **Cut-cell comparison running:** G2 `3348297` (t*=0.25) and G1 `3348298` (t*=4) submitted 2026-12-07. When they finish, copy the run folders to `paraview_data/` and run `measure_separator_flux.py` against `3027107` / `2887304`. Fix 2 (G1 walls not solid) is still needed.
