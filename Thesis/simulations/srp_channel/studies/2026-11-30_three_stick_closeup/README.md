@@ -125,6 +125,8 @@ python3 -I ../2026-11-11_eight_stick_gci/calculate_ellipse_gci.py \
 
 The GCI calculator refuses the set if the runs' `separator_audit.csv` heights differ. Copy each active run's final fields to durable storage after verification.
 
+Preconditions met on 2026-12-07: G2 `3349306` (0 residual misses, all flow through the sticks at x≈2) and G1 `3350658` (0 misses, junction-row flow 31% to 19%). Submitted from `e1fa38c`: active G1/G2/G3 `3351850`/`3351851`/`3351852`, control `3351853`/`3351854`/`3351855`.
+
 ## Durable data
 
 Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.
