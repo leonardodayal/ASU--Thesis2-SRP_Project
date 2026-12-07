@@ -11,7 +11,7 @@ while true; do
   clear
   job_ids="$requested_jobs"
   if [ -z "$job_ids" ]; then
-    if ! job_ids="$(ssh -S "$socket" -o BatchMode=yes -o ConnectTimeout=5 "$host" "squeue -u ldayal -h -t PENDING,RUNNING -o '%A|%j' | awk -F '|' '\$1 ~ /^[0-9]+$/ && \$2 ~ /^srp-closeup/ && !seen[\$1]++ {print \$1}'")"; then
+    if ! job_ids="$(ssh -S "$socket" -o BatchMode=yes -o ConnectTimeout=5 "$host" "squeue -u ldayal -h -t PENDING,RUNNING -o '%A|%j' | awk -F '|' '\$1 ~ /^[0-9]+$/ && \$2 ~ /^srp-(closeup|cutcell)/ && !seen[\$1]++ {print \$1}'")"; then
       printf 'Unable to connect to Sol. Check the SSH connection.\n'
       sleep "$refresh"
       continue
