@@ -317,3 +317,17 @@ From the study directory, run:
 
 The local field data and rendered images remain Git-ignored because they are
 generated artifacts. The rendering script and this invocation are tracked.
+
+## Separator representation across grids — 2026-12-07
+
+Startup-only FFT checks of `input.g1.ellipse_horizon.active`, `input.g1.walls_mesh.smoke`, and `input.g2.ellipse_production.active` compared commit `9de3190` (exact separator fluid fraction) with the previous build. The new VF matches the analytic rectangle overlap to single precision; before, it was off by up to 0.67 (G1), 0.62 (G1 walls_mesh) and 0.49 (G2). Only separator cut cells changed, and almost all became more solid.
+
+These FFT runs have no step that makes wall cells solid, so a separator blocks flow only where it covers whole cells. Analytically, for the production geometry:
+
+| Grid | Interior separators (requested 0.02) | Edge closures (requested 0.01) |
+|---|---|---|
+| G1 | modelled 0.025; 1 fully solid row | modelled 0.025; none |
+| G2 | modelled 0.02; none (88% of two rows) | modelled 0.0125; none |
+| G3 | modelled 0.02; 2 solid rows | modelled 0.01; 1 solid row |
+
+Wall blocking therefore varies non-monotonically with refinement, in addition to the modelled-thickness change on G1/G2. This is a second likely cause of the rejected oscillatory GCI (223.5 / 286.7 / 280.4). HYPRE builds avoid it by making centre-inside cells solid.
