@@ -234,7 +234,14 @@ Assumptions that remain provisional:
 - alpha from the November 5 effective fit, since the 5 g pressure series has not been received;
 - the mesh skin unchanged.
 
-Submitted from `5d840e2` (60 ranks): thinseal `3399323`/`3399324`, fullseal `3399325`/`3399326`.
+First submission from `5d840e2` (`3399323`-`3399326`) was cancelled: it still used the Nov 5 alpha, which assumed a 10.5 mm thickness although that packet is 2.03 mm thick, so it was 3-5 times too permeable.
+
+Resubmitted from `38f6d8f`:
+- alpha* 3.849e-8, from the 5 g fit `dp = 164.23 U` Pa (1D slab at the mean thickness 3.49 mm);
+- dt 5e-5, keeping the explicit drag stable (dt*mu/alpha = 0.98), and t*=0.5 in 10000 steps;
+- new option `Rod cross section : pinched` (superellipse, `Rod pinch exponent` 4.944): 3.81 mm at the centre and 3.175 mm at 0.5 mm from the seal, closing to the seal line, as in the slide sketch. Local init area error is 0.008%. The pinch lies in the outermost cell row at ny=75, so it is only averaged.
+
+Jobs: thinseal `3399408`/`3399409`, fullseal `3399410`/`3399411`, pinched (thin seal) `3399412`/`3399413`. The pair check needs `--final-time 0.5`.
 
 Pending exclusive copy `3399121` (aligned G2 active) will build from `5d840e2` instead of `506073b`. The only source change is the new tapered option, so the elliptical path is unchanged.
 
