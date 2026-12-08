@@ -1,5 +1,7 @@
 # Project Handoff
 
+- 2026-12-08: Advisor direction recorded in `SupportingDocuments/Dec08Meeting.md`. Next: three sheets in series, aligned and staggered (middle sheet shifted half a pitch), at 768x192x48 (4x G1 in x and y), with slip outer walls; then adsorption concentration. Blocked on the sheet spacing and on choosing the sheet geometry (original ellipses with full walls vs measured tapered with a flush full seal). The staggered case needs a per-sheet y-offset in `simulation.f90` and `geometry.f90`.
+
 - 2026-12-08: Measured-geometry field reruns `3416058`-`3416060` completed. They reproduce the drops exactly and wrote fields at t*=0.25 and 0.5. With the measured sticks, a thin 0.74 mm seal still gives separator jets (peak 1.86 tapered, 2.11 pinched; near-wall share 0.41-0.44 against uniform 0.32). A flush full-depth seal gives none (peak 1.21, wake 0.71 behind the wall, share 0.30). The real seal depth and profile therefore decide the jets, which corrects the earlier "near-flat sticks, jets weak" expectation. Advisor deck, x-y contours and y-z cross-sections (x=1.0-2.9) are in `studies/2026-11-30_three_stick_closeup/advisor_meeting_2026-12-08/`; binaries are local only, scripts committed.
 
 - 2026-12-08: Measured-geometry close-up results (verified, all pair checks pass at t*=0.5). Net p* and the dimensional drop at 0.2 m/s against the measured 32.8 Pa (p* 681.1): tapered thin seal 720.3 (34.7 Pa, +5.8%), tapered full seal 832.4 (40.1 Pa, +22%), pinched thin seal 725.6 (34.9 Pa, +6.5%), pinched ny=150 716.5 (-1.3% from ny=75). The measured geometry plus the 1D alpha from the 5 g fit lands within 6%. Linear recalibration gives alpha* ≈ 4.1e-8 (thin seal) if the mesh is folded into the sticks, or ≈ 6.0e-8 plus a separately modelled mesh (p* ≈ 216) if the packet uses the two-layer MT40 mesh. The CFD mesh skin contributes only about 2 p*. The runs wrote only t=0 fields because `Ensight output period : 1` exceeded `Max time 0.5`; fixed in `4fa76d8`, and the three ny=75 actives were rerun for fields (`3416058`-`3416060`). Local copies are in `paraview_data/meas_*`. Next: contours and jet metrics from the reruns, then decide the alpha and mesh with Ramesh's answer.
@@ -109,6 +111,7 @@ Develop and validate an NGA2 CFD model of SRP's porous bead-rod CO2 collector. T
 - Primary methodological paper: [`OtherResearch/Adsorption performance of radial-flow contactors for direct air capture: A computational study.pdf`](./OtherResearch/Adsorption%20performance%20of%20radial-flow%20contactors%20for%20direct%20air%20capture%3A%20A%20computational%20study.pdf)
 - November 16 advisor notes and clarified requirements: [`SupportingDocuments/Nov16Meeting.md`](./SupportingDocuments/Nov16Meeting.md)
 - November 30 close-up-study direction: [`SupportingDocuments/Nov30Meeting.md`](./SupportingDocuments/Nov30Meeting.md)
+- December 8 three-sheet design direction: [`SupportingDocuments/Dec08Meeting.md`](./SupportingDocuments/Dec08Meeting.md)
 
 Read the checklist before treating this handoff as current. Update both files when a milestone is verified.
 
