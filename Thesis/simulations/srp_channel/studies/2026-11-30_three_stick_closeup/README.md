@@ -137,6 +137,8 @@ Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thes
 
 `3351850`/`3351853` passed `check_ellipse_horizon.py --final-time 1`: net drop 265.696 over t*=0.75-1 (active 268.208, control 2.512), 0% range in the window. Both Slurm jobs are marked FAILED by the strict 1e-10 residual gate only (45 late misses active, 2026 control, max `4.25e-10`), while divergence after t*=0.01 stayed at or below `1.6e-12`.
 
+G2 pair `3351851`/`3351854` (gmres_pfmg2, run before the wall-face fix, which does not affect this geometry) also passed: net drop 282.417 over t*=0.75-1 (active 284.846, control 2.429), 0% range. Slurm FAILED by the residual gate only (36 misses active, 1096 control). G1 to G2: +6.3%. Local copies: `paraview_data/g2_gci_active_3351851` (225 MB), `g2_gci_control_3351854`. The G3 pair is still needed for the GCI.
+
 ## Tip-jet sensitivity runs (G1, t*=1) — 2026-12-07
 
 The GCI G1 field shows jets of u≈2.2 behind each separator and u≈0.5 behind each stick centre. Away from the tips the sheet velocity matches a 1D Darcy estimate `u = dp/((mu/alpha) chord)` to within 5-10%, so the jets come from the model inputs, not the solver. The sticks are nearly impermeable (sheet drop about 268 dynamic heads), the ellipse tips touch the walls at a point (chord falls to 0.013 in the tip rows), and `C2=0` leaves fast tip flow unpenalised. Two G1 runs test the two input choices against the GCI G1 pair `3351850`/`3351853` (`submit_sensitivity.sh`):
