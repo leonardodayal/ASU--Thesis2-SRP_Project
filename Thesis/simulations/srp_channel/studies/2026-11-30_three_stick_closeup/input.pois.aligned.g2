@@ -39,3 +39,4 @@ Max cfl number : 0.8
 Max time : 1
 Write Ensight output : T
 Ensight output period : 1
+Pressure method : pcg_pfmg
