@@ -41,4 +41,4 @@ Max timestep size : 5e-5
 Max cfl number : 0.8
 Max time : 0.5
 Write Ensight output : T
-Ensight output period : 1
+Ensight output period : 0.25
