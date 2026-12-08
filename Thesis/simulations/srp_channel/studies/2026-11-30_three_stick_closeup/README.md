@@ -174,3 +174,7 @@ Submit with `submit_poiseuille.sh`; evaluate each geometry with `python3 -I pois
 Submitted 2026-12-07 from `23ac629`: aligned `3369414`/`3369415`/`3369416`, cut `3369417`/`3369418`/`3369419` (G1/G2/G3).
 
 The first submission (`3369414`-`3369419`) was cancelled: with the production solver `gmres_pfmg2` the G1/G2 pressure solves hit the 200-iteration cap from step 1 (residual about 1e-3), while G3 converged. Ten-step tests showed the z layout was not the cause; 200-step G1 tests of other HYPRE methods all converged every step (0 misses, divergence below 1e-13): `pcg_pfmg` 34 iterations and 8 s, `gmres_pfmg` 56 and 14 s, `pcg_smg` 11 and 32 s, `gmres_smg` 14 and 45 s. `gmres_pfmg2` forces a non-Galerkin 7-point coarse stencil, which stalls when long solid regions are mixed into coarse cells. The new optional input `Pressure method` (default `gmres_pfmg2`, so production is unchanged) selects the solver; the benchmark inputs now use `pcg_pfmg`. The converged solution does not depend on the solver.
+
+## Production pressure-solver test (G1, pcg_pfmg) — 2026-12-07
+
+`input.solver.g1.pcg_pfmg.{active,control}` repeat the GCI G1 pair (`3351850`/`3351853`, `gmres_pfmg2`) with `Pressure method : pcg_pfmg`. Pass: no residual misses, net drop over t*=0.75-1 equal to 265.696 within solver tolerance, and run time no worse. If it passes, use `pcg_pfmg` for future production runs; the running G2/G3 GCI jobs keep `gmres_pfmg2`.
