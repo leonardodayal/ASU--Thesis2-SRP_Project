@@ -89,8 +89,19 @@ def main():
         elif line.startswith("@h "):
             _, jid, step, t, d = line.split()
             jobs[jid]["hist"].append((int(step), float(t), float(d)))
+    # Queue-wait probes (queue_probe.sh) are many tiny jobs: show them as one row.
+    probes = [r for r in rows if r["name"].startswith("qprobe")]
+    if probes:
+        rows = [r for r in rows if not r["name"].startswith("qprobe")]
+        count = {s: sum(r["state"] == s for r in probes) for s in {r["state"] for r in probes}}
+        state = next((s for s in ("RUNNING", "PENDING") if s in count), "COMPLETED")
+        ids = sorted(int(r["job"]) for r in probes)
+        rows.append({"job": f"{ids[0]}-{ids[-1]}", "name": f"queue probes ({len(probes)})",
+                     "state": state, "elapsed": "", "step": 0, "target": 0, "percent": None,
+                     "t_star": None, "drop_pa": None, "miss": None,
+                     "note": ", ".join(f"{n} {s.lower()}" for s, n in sorted(count.items()))})
     order = {"RUNNING": 0, "PENDING": 1}
-    rows.sort(key=lambda r: (order.get(r["state"], 2), -int(r["job"])))
+    rows.sort(key=lambda r: (order.get(r["state"], 2), -int(r["job"].split("-")[-1])))
     for j in jobs.values():
         hist += [{"run": j["label"], "t_star": t, "drop_pa": round(d * PA, 4)} for _, t, d in j["hist"]]
 
