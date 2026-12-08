@@ -27,7 +27,7 @@ now="$(date +%%s)"
 {
   squeue -u "$user" -h -o '%%A|%%j|%%T|%%M'
   sacct -u "$user" -X -n -P -S "now-${hours}hours" --format=JobID,JobName,State,Elapsed | awk -F'|' '$3 !~ /RUNNING|PENDING/'
-} | awk -F'|' '$1 ~ /^[0-9]+$/ && $2 ~ /^srp-/ && $2 !~ /^srp-qprobe/ && !seen[$1]++' |
+} | awk -F'|' '$1 ~ /^[0-9]+$/ && $2 ~ /^srp-/ && !seen[$1]++' |
 while IFS='|' read -r id name state elapsed; do
   state="${state%%%% *}"; run=""
   for d in "$scratch"/*_"$id"; do
