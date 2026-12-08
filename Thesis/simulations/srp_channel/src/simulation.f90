@@ -1170,8 +1170,8 @@ contains
             call sheetsplitfile%write()
          end if
 
-         ! Checkpoint on schedule, and stop cleanly (with a checkpoint)
-         ! before the batch wall-time limit.
+         ! Checkpoint on schedule and at the end, and stop cleanly (with a
+         ! checkpoint) before the batch wall-time limit.
          check_wallclock: block
             use mpi_f08,  only: MPI_BCAST,MPI_LOGICAL
             use parallel, only: wtinit,parallel_time
@@ -1180,7 +1180,8 @@ contains
             out_of_time=.false.
             if (cfg%amRoot) out_of_time=parallel_time()-wtinit.ge.wallclock_limit
             call MPI_BCAST(out_of_time,1,MPI_LOGICAL,0,cfg%comm,ierr)
-            if (save_evt%occurs().or.out_of_time) call write_restart()
+            ! Also checkpoint the final state, so a finished run can be extended.
+            if (save_evt%occurs().or.out_of_time.or.time%done()) call write_restart()
             if (out_of_time) then
                if (cfg%amRoot) print '(a,es12.5)',' Wallclock limit reached; checkpoint written at t = ',time%t
                exit

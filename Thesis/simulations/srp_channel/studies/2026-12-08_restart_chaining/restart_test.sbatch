@@ -12,7 +12,7 @@
 # Restart must not change the answer. Same input, same 16 ranks:
 #   A  continuous to t*=0.01 (checkpoints at 0.005 and 0.01)
 #   B  stop at t*=0.005, restart from its checkpoint, continue to 0.01
-#   C  stop on a 20 s wallclock limit, restart, continue to 0.01
+#   C  stop on a wallclock limit of half A's run time, restart, continue to 0.01
 # Pass if B and C monitors equal A's and their t*=0.01 checkpoints are
 # byte-identical to A's.  Usage: sbatch restart_test.sbatch /path/to/repo
 set -euo pipefail
@@ -32,11 +32,15 @@ root="$SCRATCH/srp_benchmark/restart_test_${SLURM_JOB_ID}"
 run() { srun --export=ALL "$exe" -i "$1" >> log.txt 2>&1; }
 for c in A B C; do mkdir -p "$root/$c"; cp "$study/input.restart_test" "$root/$c/input"; done
 
-cd "$root/A"; run input
+cd "$root/A"; t0=$SECONDS; run input; a_s=$((SECONDS - t0))
 cd "$root/B"; sed 's/^Max time.*/Max time : 0.005/' input > input.1; run input.1
+              test -s restart/latest || { echo "B wrote no checkpoint"; exit 1; }
+              echo "B stopped at: $(awk 'END{print $1, $2}' monitor/simulation), resumes from $(cat restart/latest)"
               { cat input; echo "Restart from : $(cat restart/latest)"; } > input.2; run input.2
-cd "$root/C"; { cat input; echo "Max wallclock time : 20"; } > input.1; run input.1
-              echo "C stopped at: $(awk 'END{print $1, $2}' monitor/simulation)"
+cd "$root/C"; { cat input; echo "Max wallclock time : $((a_s / 2))"; } > input.1; run input.1
+              test -s restart/latest || { echo "C wrote no checkpoint"; exit 1; }
+              echo "C stopped at: $(awk 'END{print $1, $2}' monitor/simulation) (limit $((a_s / 2)) s of A's ${a_s} s), resumes from $(cat restart/latest)"
+              grep -q "Wallclock limit reached" log.txt || { echo "C did not stop on the wallclock limit"; exit 1; }
               { cat input; echo "Restart from : $(cat restart/latest)"; } > input.2; run input.2
 
 cd "$root"; status=0
