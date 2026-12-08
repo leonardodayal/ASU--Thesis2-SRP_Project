@@ -1,0 +1,42 @@
+# Inlet-speed sweep (g1 active): GCI G1 input with Inlet velocity 2 (U = 2 x 0.2 m/s).
+Partition : 4 2 2
+nx : 192
+ny : 48
+nz : 48
+Wall padding cells : 0
+Lateral boundary : slip
+X origin : 1
+Lx : 2
+Ly : 0.375
+Lz : 0.375
+Density : 1
+Dynamic viscosity : 7.516611296e-4
+Inlet velocity : 2
+Porous permeability : 1.359157509e-7
+Forchheimer coefficient : 0
+Porous geometry : aligned_rods_z
+Porous slab start : 2
+Porous slab end : 2
+Rod count : 3
+Rod diameter : 0.105
+Rod thickness : 0.060
+Rod fraction samples per direction : 64
+Rod center span : 0.25
+Rod sheet x : 2
+Separator wall thickness : 0.020
+Separator wall depth : 0.020
+Mesh layer thickness : 0.0078125
+Mesh linear resistance : 1
+Mesh quadratic resistance : 0
+Sheet pressure offset : 0.2
+Pressure sample upstream : 1.1
+Pressure sample downstream : 2.9
+Flow split plane : 2.9
+Flow split bands : 3
+Pressure iteration : 200
+Pressure tolerance : 1e-10
+Max timestep size : 1e-4
+Max cfl number : 0.8
+Max time : 1
+Write Ensight output : T
+Ensight output period : 1
