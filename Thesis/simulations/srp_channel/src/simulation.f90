@@ -85,6 +85,15 @@ contains
       end if
    end function ellipse_cell_fraction
 
+   ! Exact fraction of a cell covered by an axis-aligned rectangle with the
+   ! given centre and half-widths (flat-ended stick cross-section).
+   pure function rectangle_cell_fraction(xlo,xhi,ylo,yhi,xc,yc,xhalf,yhalf) result(fraction)
+      real(WP), intent(in) :: xlo,xhi,ylo,yhi,xc,yc,xhalf,yhalf
+      real(WP) :: fraction
+      fraction=max(0.0_WP,min(xhi,xc+xhalf)-max(xlo,xc-xhalf))*&
+      &        max(0.0_WP,min(yhi,yc+yhalf)-max(ylo,yc-yhalf))/((xhi-xlo)*(yhi-ylo))
+   end function rectangle_cell_fraction
+
    function left_of_domain(pg,i,j,k) result(isIn)
       use pgrid_class, only: pgrid
       class(pgrid), intent(in) :: pg
@@ -414,7 +423,7 @@ contains
          real(WP) :: default_sheet_pressure_offset,nominal_rod_area,max_area_error
          real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area
          integer, dimension(:,:), allocatable :: my_partial_cells,partial_cells
-         character(len=32) :: porous_geometry,lateral_boundary
+         character(len=32) :: porous_geometry,lateral_boundary,rod_cross_section
          character(len=160) :: message
 
          fs=incomp(cfg=cfg,name='SRP open channel')
@@ -503,6 +512,11 @@ contains
             call param_read('Rod diameter',rod_diameter)
             call param_read('Rod thickness',rod_thickness,default=rod_diameter)
             call param_read('Rod fraction samples per direction',rod_fraction_samples,default=64)
+            ! ellipse (default, historical) or rectangle: a flat-ended stick of
+            ! the same thickness at every height, for testing tip-flow effects.
+            call param_read('Rod cross section',rod_cross_section,default='ellipse')
+            if (trim(rod_cross_section).ne.'ellipse'.and.trim(rod_cross_section).ne.'rectangle') &
+            &  error stop 'Rod cross section must be ellipse or rectangle'
             call param_read('Rod center span',rod_span)
             if (trim(porous_geometry).eq.'aligned_rods_z') then
                call param_read('Rod sheet x',stack_center_x)
@@ -574,15 +588,30 @@ contains
                   end if
                   do j=cfg%jmino_,cfg%jmaxo_
                      do i=cfg%imino_,cfg%imaxo_
-                        cell_fraction=ellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
-                        &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
-                        &  0.5_WP*rod_diameter,rod_fraction_samples)
+                        if (trim(rod_cross_section).eq.'rectangle') then
+                           cell_fraction=rectangle_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_diameter)
+                        else
+                           cell_fraction=ellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_diameter,rod_fraction_samples)
+                        end if
                         inner_fraction=cell_fraction
                         outer_fraction=inner_fraction
-                        if (mesh_thickness.gt.0.0_WP) outer_fraction=ellipse_cell_fraction(&
-                        &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
-                        &  0.5_WP*rod_thickness+mesh_thickness,&
-                        &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
+                        if (mesh_thickness.gt.0.0_WP) then
+                           if (trim(rod_cross_section).eq.'rectangle') then
+                              outer_fraction=rectangle_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                              &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
+                              &  0.5_WP*rod_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_diameter+mesh_thickness)
+                           else
+                              outer_fraction=ellipse_cell_fraction(&
+                              &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
+                              &  0.5_WP*rod_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
+                           end if
+                        end if
                         if (i.ge.cfg%imin_.and.i.le.cfg%imax_.and.&
                         &   j.ge.cfg%jmin_.and.j.le.cfg%jmax_.and.cfg%kproc.eq.1) then
                            my_rod_area(l,m)=my_rod_area(l,m)+cell_fraction*&
@@ -619,8 +648,12 @@ contains
             &  MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
             call MPI_ALLREDUCE(my_partial_cells,partial_cells,n_rods*n_sheets,&
             &  MPI_INTEGER,MPI_SUM,cfg%comm,ierr)
-            nominal_rod_area=acos(-1.0_WP)*(0.5_WP*rod_thickness)*&
-            &                              (0.5_WP*rod_diameter)
+            if (trim(rod_cross_section).eq.'rectangle') then
+               nominal_rod_area=rod_thickness*rod_diameter
+            else
+               nominal_rod_area=acos(-1.0_WP)*(0.5_WP*rod_thickness)*&
+               &                              (0.5_WP*rod_diameter)
+            end if
             max_area_error=maxval(abs(100.0_WP*(rod_area/nominal_rod_area-1.0_WP)))
             write(message,'("Porous mask audit: maximum rod-area error = ",es12.5," percent")') &
             &  max_area_error

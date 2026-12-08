@@ -162,6 +162,8 @@ Ergun barely changes the tip flow; most of its +9.7% is the inertial term at the
 
 **Permeability sweep:** `input.sens.g1.perm{10,100,1000}.active` (`submit_permeability_sweep.sh`) scale alpha by 10, 100 and 1000 with everything else as the GCI G1 input; submitted 2026-12-07 as `3368769`, `3368770`, `3368771`. Hypothetical cases to show how the jet strength depends on stick resistance.
 
+**Flat-end test (setup vs solver):** new optional input `Rod cross section : rectangle` (default `ellipse`) makes each stick a rectangle with exact cell-overlap fractions. `input.sens.g1.flat.{active,control}` use rectangular sticks of the same area (thickness `pi/4*0.060=0.04712`, height 0.105), so the Darcy chord is equal at every height; everything else is the GCI G1 input. If the jets come from the ellipse shape, the flow leaving the sticks should be nearly uniform; if they persist, the solver is suspect. Local G1 init: represented stick area matches the nominal to 1e-13. Submit with `submit_flat_end.sh`.
+
 ## Separator-channel Poiseuille benchmark — 2026-12-07
 
 Verifies the interior separators (no-slip, impermeability and position) against an exact solution. The separators are extended to x=1.5-2.5 (`Separator wall depth : 1.0`) with no sticks (`alpha=1e30`, no mesh skin), so they form three parallel-plate channels of width h. Fully developed flow must give `u(y)=1.5 Ubar (1-(2(y-yc)/h)^2)` and `dp/dx=-12 mu Ubar/h^2`, with `Ubar=Uin Ly/(3h)` and one third of the flow in each channel. At fixed flow rate dp/dx scales as 1/h^3, so a 1% error in wall position gives about a 3% gradient error, and any leakage or slip shows up directly.
