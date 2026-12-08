@@ -192,6 +192,14 @@ Ergun barely changes the tip flow; most of its +9.7% is the inertial term at the
 - Flat sticks: `3398851`/`3398852`.
 - Elliptical sticks: `3398853`/`3398854`.
 
+Flat sticks with full-depth separators (`3398851`): no jets.
+- Behind each wall there is an ordinary wake: u 0.29 at x=2.04, recovering to 0.96 by x=2.9.
+- The maximum u downstream is 1.22, against 1.66 with pockets and 2.22 for the ellipse.
+- The flow share within 0.02 of the walls is 0.30 at x=2.1, close to uniform (0.32).
+- So taper plus pockets fully explain the jets.
+
+Aligned G2 active `3378487` runs about 3 times slower than its control (9 steps/min, ETA about 19 h): node `sc052` is shared and overloaded (CPU load 131 of 128). Exclusive-node copy `3399121` submitted; cancel whichever is slower once the copy starts.
+
 **Overnight set (`submit_overnight.sh`, from `506073b`):**
 - Grid-aligned walls (`input.align.g{1,2}.*`; nx=200/400, ny=75/150, other settings as GCI G1/G2): every separator and closure face lies on a cell face. The local G1 init has 0 cut cells. Separates cut-wall error from resolution in the G1 to G2 change (+6.3%) and in the jet peak. Jobs: G1 `3378486`/`3378491`, G2 `3378487`/`3378492`.
 - Inlet-speed sweep (`input.speed{0.5,2}.g1.*`, Inlet velocity 0.5 and 2 = 0.1 and 0.4 m/s): tests whether the drop scales linearly with U, like the November 5 line, and whether the jets change with speed. Jobs: 0.5 `3378488`/`3378493`, 2 `3378490`/`3378494`.
