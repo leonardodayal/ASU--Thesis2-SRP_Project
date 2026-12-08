@@ -133,6 +133,21 @@ Preconditions met on 2026-12-07: G2 `3349306` (0 residual misses, all flow throu
 
 Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.
 
+2026-12-07 archive update (archive now 862 files, 1.7 GB, every file passes `SHA256SUMS.txt`; new copies also verified against the local sources):
+- `datasets/` (full Ensight fields):
+  - GCI G1 pairs, original and fixed: `3351850`/`3351853`, `3373198`/`3373199`;
+  - GCI G2 pair `3351851`/`3351854`;
+  - mature G2 half-separator `3027107`;
+  - tip-jet sensitivity runs (Ergun, seal, perm x10/x100/x1000);
+  - fixed Poiseuille set `3372963`-`3372968`;
+  - pre-fix Poiseuille G1 `3370664`/`3370667` (the "before" in the wall-fix figures).
+- `monitors/` (monitor histories and run input): all of the above, plus superseded runs kept for provenance only:
+  - review and exact-VF smokes;
+  - cut-cell fix runs;
+  - the pcg solver test;
+  - pre-fix Poiseuille G2/G3.
+- `figures/2026-12-07_jet_study/`: all renders, plus the jet study guide (PDF and TeX).
+
 ### GCI G1 pair result — 2026-12-07
 
 `3351850`/`3351853` passed `check_ellipse_horizon.py --final-time 1`: net drop 265.696 over t*=0.75-1 (active 268.208, control 2.512), 0% range in the window. Both Slurm jobs are marked FAILED by the strict 1e-10 residual gate only (45 late misses active, 2026 control, max `4.25e-10`), while divergence after t*=0.01 stayed at or below `1.6e-12`.
