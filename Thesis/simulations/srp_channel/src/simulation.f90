@@ -14,6 +14,7 @@ module simulation
    use ensight_class,     only: ensight
    use event_class,       only: event
    use monitor_class,     only: monitor
+   use pardata_class,     only: pardata
    use pressure_solver_factory, only: pressure_solver_name
    implicit none
    private
@@ -48,6 +49,12 @@ module simulation
    real(WP), target :: split_mfr_sum,split_fraction_sum,flow_maldistribution
    real(WP), target :: sheet_delta_p_sum,stack_sample_delta_p,sheet_delta_p_closure
    logical :: write_ensight
+   ! Checkpoint/restart: U, V, W, P, t, dt and the step number are saved; the
+   ! geometry, masks and audits are rebuilt from the input on every start.
+   type(pardata) :: df
+   type(event)   :: save_evt
+   logical :: restarted
+   real(WP) :: wallclock_limit
 
    public :: simulation_init,simulation_run,simulation_final
 
@@ -879,6 +886,40 @@ contains
          call initialize_flow_split()
       end block create_flow_solver
 
+      ! Restart from a checkpoint if one is named; otherwise prepare one.
+      perform_restart: block
+         use string,   only: str_medium
+         use filesys,  only: makedir,isdir
+         character(len=str_medium) :: filename
+         real(WP) :: step
+         save_evt=event(time=time,name='Restart output')
+         call param_read('Restart output period',save_evt%tper,default=0.0_WP)
+         call param_read('Max wallclock time',wallclock_limit,default=huge(1.0_WP))
+         call param_read('Restart from',filename,default='')
+         restarted=len_trim(filename).gt.0
+         if (cfg%amRoot) then
+            if (.not.isdir('restart')) call makedir('restart')
+         end if
+         if (restarted) then
+            call df%initialize(pg=cfg,iopartition=[cfg%npx,cfg%npy,cfg%npz],fdata=trim(filename))
+            call df%pull(name='U',var=fs%U)
+            call df%pull(name='V',var=fs%V)
+            call df%pull(name='W',var=fs%W)
+            call df%pull(name='P',var=fs%P)
+            call df%pull(name='t' ,val=time%t )
+            call df%pull(name='dt',val=time%dt)
+            call df%pull(name='n' ,val=step)
+            time%n=nint(step)
+            time%told=time%t-time%dt
+            call fs%interp_vel(Ui,Vi,Wi)
+            call fs%get_div()
+         else
+            call df%initialize(pg=cfg,iopartition=[cfg%npx,cfg%npy,cfg%npz],&
+            &                  filename=trim(cfg%name),nval=3,nvar=4)
+            df%valname=['dt','t ','n ']; df%varname=['U','V','W','P']
+         end if
+      end block perform_restart
+
       call param_read('Write Ensight output',write_ensight,default=.true.)
       if (write_ensight) then
          ens_out=ensight(cfg=cfg,name='srp_channel')
@@ -896,7 +937,7 @@ contains
       call fs%get_max()
       call update_diagnostics()
 
-      simfile=monitor(cfg%amRoot,'simulation')
+      simfile=monitor(cfg%amRoot,'simulation',restart=restarted)
       call simfile%add_column(time%n,'Timestep number')
       call simfile%add_column(time%t,'Time')
       call simfile%add_column(time%dt,'Timestep size')
@@ -908,9 +949,9 @@ contains
       call simfile%add_column(fs%divmax,'Maximum divergence')
       call simfile%add_column(fs%psolv%it,'Pressure iteration')
       call simfile%add_column(fs%psolv%rerr,'Pressure error')
-      call simfile%write()
+      if (.not.restarted) call simfile%write()
 
-      cflfile=monitor(cfg%amRoot,'cfl')
+      cflfile=monitor(cfg%amRoot,'cfl',restart=restarted)
       call cflfile%add_column(time%n,'Timestep number')
       call cflfile%add_column(time%t,'Time')
       call cflfile%add_column(fs%CFLc_x,'Convective xCFL')
@@ -919,9 +960,9 @@ contains
       call cflfile%add_column(fs%CFLv_x,'Viscous xCFL')
       call cflfile%add_column(fs%CFLv_y,'Viscous yCFL')
       call cflfile%add_column(fs%CFLv_z,'Viscous zCFL')
-      call cflfile%write()
+      if (.not.restarted) call cflfile%write()
 
-      flowfile=monitor(cfg%amRoot,'flow_balance')
+      flowfile=monitor(cfg%amRoot,'flow_balance',restart=restarted)
       call flowfile%add_column(time%n,'Timestep number')
       call flowfile%add_column(time%t,'Time')
       call flowfile%add_column(mfr_in,'Inlet MFR')
@@ -933,12 +974,12 @@ contains
       call flowfile%add_column(p_upstream,'Upstream sample pressure')
       call flowfile%add_column(p_downstream,'Downstream sample pressure')
       call flowfile%add_column(porous_delta_p,'Sample pressure drop')
-      call flowfile%write()
+      if (.not.restarted) call flowfile%write()
 
       create_split_monitor: block
          integer :: l
          character(len=32) :: label
-         splitfile=monitor(cfg%amRoot,'flow_split')
+         splitfile=monitor(cfg%amRoot,'flow_split',restart=restarted)
          call splitfile%add_column(time%n,'Timestep number')
          call splitfile%add_column(time%t,'Time')
          do l=1,n_flow_bands
@@ -950,14 +991,14 @@ contains
          call splitfile%add_column(split_mfr_sum,'Band MFR sum')
          call splitfile%add_column(split_fraction_sum,'Fraction sum')
          call splitfile%add_column(flow_maldistribution,'MFR coefficient of variation')
-         call splitfile%write()
+         if (.not.restarted) call splitfile%write()
       end block create_split_monitor
 
       if (n_pressure_sheets.gt.0) then
          create_sheet_monitor: block
             integer :: m
             character(len=32) :: label
-            sheetfile=monitor(cfg%amRoot,'sheet_pressure')
+            sheetfile=monitor(cfg%amRoot,'sheet_pressure',restart=restarted)
             call sheetfile%add_column(time%n,'Timestep number')
             call sheetfile%add_column(time%t,'Time')
             do m=1,n_pressure_sheets
@@ -971,13 +1012,13 @@ contains
             call sheetfile%add_column(sheet_delta_p_sum,'Sheet pressure-drop sum')
             call sheetfile%add_column(stack_sample_delta_p,'Stack sample pressure drop')
             call sheetfile%add_column(sheet_delta_p_closure,'Sheet pressure-drop closure')
-            call sheetfile%write()
+            if (.not.restarted) call sheetfile%write()
          end block create_sheet_monitor
 
          create_sheet_split_monitor: block
             integer :: l,m
             character(len=32) :: label
-            sheetsplitfile=monitor(cfg%amRoot,'sheet_flow_split')
+            sheetsplitfile=monitor(cfg%amRoot,'sheet_flow_split',restart=restarted)
             call sheetsplitfile%add_column(time%n,'Timestep number')
             call sheetsplitfile%add_column(time%t,'Time')
             do m=1,n_pressure_sheets
@@ -994,7 +1035,7 @@ contains
                write(label,'("Sheet ",i0," MFR CV")') m
                call sheetsplitfile%add_column(sheet_flow_maldistribution(m),trim(label))
             end do
-            call sheetsplitfile%write()
+            if (.not.restarted) call sheetsplitfile%write()
          end block create_sheet_split_monitor
       end if
    end subroutine simulation_init
@@ -1128,8 +1169,50 @@ contains
             call sheetfile%write()
             call sheetsplitfile%write()
          end if
+
+         ! Checkpoint on schedule, and stop cleanly (with a checkpoint)
+         ! before the batch wall-time limit.
+         check_wallclock: block
+            use mpi_f08,  only: MPI_BCAST,MPI_LOGICAL
+            use parallel, only: wtinit,parallel_time
+            logical :: out_of_time
+            integer :: ierr
+            out_of_time=.false.
+            if (cfg%amRoot) out_of_time=parallel_time()-wtinit.ge.wallclock_limit
+            call MPI_BCAST(out_of_time,1,MPI_LOGICAL,0,cfg%comm,ierr)
+            if (save_evt%occurs().or.out_of_time) call write_restart()
+            if (out_of_time) then
+               if (cfg%amRoot) print '(a,es12.5)',' Wallclock limit reached; checkpoint written at t = ',time%t
+               exit
+            end if
+         end block check_wallclock
       end do
    end subroutine simulation_run
+
+   !> Write U, V, W, P, t, dt and n to restart/data_<t>, then record its name
+   !> in restart/latest so the next batch segment knows where to resume.
+   subroutine write_restart
+      use string,  only: str_medium
+      use mpi_f08, only: MPI_BARRIER
+      implicit none
+      character(len=str_medium) :: timestamp
+      integer :: iunit,ierr
+      write(timestamp,'(es12.5)') time%t
+      call df%push(name='t' ,val=time%t )
+      call df%push(name='dt',val=time%dt)
+      call df%push(name='n' ,val=real(time%n,WP))
+      call df%push(name='U' ,var=fs%U)
+      call df%push(name='V' ,var=fs%V)
+      call df%push(name='W' ,var=fs%W)
+      call df%push(name='P' ,var=fs%P)
+      call df%write(fdata='restart/data_'//trim(adjustl(timestamp)))
+      call MPI_BARRIER(cfg%comm,ierr)
+      if (cfg%amRoot) then
+         open(newunit=iunit,file='restart/latest',status='replace',action='write')
+         write(iunit,'(a)') 'restart/data_'//trim(adjustl(timestamp))
+         close(iunit)
+      end if
+   end subroutine write_restart
 
    subroutine simulation_final
       implicit none
