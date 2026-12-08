@@ -12,13 +12,13 @@ import subprocess, sys
 from datetime import datetime
 
 def when(s):
-    return None if s in ("Unknown", "None", "") else datetime.fromisoformat(s)
+    return None if s in ("Unknown", "None", "") else datetime.strptime(s, "%Y-%m-%dT%H:%M:%S")
 
 rows = [l.split() for l in open(sys.argv[1]) if l.strip() and not l.startswith("#")]
 ids = ",".join(r[2] for r in rows)
 out = subprocess.run(["sacct", "-X", "-n", "-P", "-j", ids, "-o",
                       "JobID,JobName,Partition,Timelimit,Eligible,Start,State"],
-                     capture_output=True, text=True, check=True).stdout
+                     stdout=subprocess.PIPE, universal_newlines=True, check=True).stdout
 info = {l.split("|")[0]: l.split("|") for l in out.splitlines() if l}
 now = datetime.now()
 groups = {}
