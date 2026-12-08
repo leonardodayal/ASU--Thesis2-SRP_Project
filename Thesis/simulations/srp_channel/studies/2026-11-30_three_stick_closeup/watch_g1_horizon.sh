@@ -1,123 +1,94 @@
 #!/bin/bash
+# Compact Sol dashboard: one line per srp-* job (running, pending, and those
+# finished in the last $HOURS hours).
+#   ./watch_g1_horizon.sh            all srp-* jobs
+#   ./watch_g1_horizon.sh 3351851 …  only these job IDs
+# Environment: REFRESH_SECONDS (15), HOURS (12), ONCE=1 to print once and exit.
 
 set -u
 
 socket="${SOL_SOCKET:-/tmp/sol-codex-ldayal/master}"
 host="${SOL_HOST:-ldayal@login.sol.rc.asu.edu}"
 refresh="${REFRESH_SECONDS:-15}"
-requested_jobs="$*"
+hours="${HOURS:-12}"
 
 while true; do
-  clear
-  job_ids="$requested_jobs"
-  if [ -z "$job_ids" ]; then
-    if ! job_ids="$(ssh -S "$socket" -o BatchMode=yes -o ConnectTimeout=5 "$host" "squeue -u ldayal -h -t PENDING,RUNNING -o '%A|%j' | awk -F '|' '\$1 ~ /^[0-9]+$/ && \$2 ~ /^srp-(closeup|cutcell)/ && !seen[\$1]++ {print \$1}'")"; then
-      printf 'Unable to connect to Sol. Check the SSH connection.\n'
-      sleep "$refresh"
-      continue
+  if ! table="$(ssh -S "$socket" -o BatchMode=yes -o ConnectTimeout=5 "$host" \
+      bash -s -- "$hours" "$@" <<'REMOTE'
+hours="$1"; shift
+wanted=" $* "
+user="$(id -un)"
+scratch="/scratch/$user/srp_benchmark"
+study="$HOME/ASU--Thesis2-SRP_Project/Thesis/simulations/srp_channel/studies/2026-11-30_three_stick_closeup"
+now="$(date +%s)"
+
+{
+  squeue -u "$user" -h -o '%A|%j|%T|%M'
+  sacct -u "$user" -X -n -P -S "now-${hours}hours" --format=JobID,JobName,State,Elapsed |
+    awk -F'|' '$3 !~ /RUNNING|PENDING/'
+} | awk -F'|' '$1 ~ /^[0-9]+$/ && $2 ~ /^srp-/ && !seen[$1]++' |
+while IFS='|' read -r id name state elapsed; do
+  [ "$wanted" = "  " ] || [[ "$wanted" == *" $id "* ]] || continue
+  state="${state%% *}"
+  run=""
+  for d in "$scratch"/*_"$id"; do
+    [[ "$d" == *_build_* ]] && continue
+    [ -s "$d/monitor/simulation" ] && run="$d" && break
+  done
+  step=0; target=0; tstar=""; drop=""; miss=""; eta=""
+  if [ -n "$run" ]; then
+    read -r step tstar <<<"$(tail -n 1 "$run/monitor/simulation" | awk '{print $1, $2}')"
+    target="$(awk -F: '/^Max time[[:space:]]*:/ {t=$2+0} /^Max timestep size[[:space:]]*:/ {dt=$2+0}
+                       END {if (t>0 && dt>0) printf "%.0f", t/dt}' "$run/input")"
+    drop="$(tail -n 1 "$run/monitor/flow_balance" 2>/dev/null | awk '{printf "%.2f", $8}')"
+    miss="$(awk 'NR>2 && $11>1e-10 {m++} END {print m+0}' "$run/monitor/simulation")"
+    if [ "$state" = RUNNING ] && [ "${step:-0}" -gt 0 ] && [ "${target:-0}" -gt "$step" ]; then
+      started="$(stat -c %Y "$run/input")"
+      eta="$(awk -v s="$step" -v T="$target" -v dt="$((now - started))" \
+        'BEGIN {if (dt>0) {r=(T-s)*dt/s; printf "%dh%02dm", r/3600, (r%3600)/60}}')"
     fi
   fi
-
-  printf 'SOL MULTI-JOB DASHBOARD | %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')"
-  printf '%s\n' '=============================================================================='
-
-  if [ -z "$job_ids" ]; then
-    printf 'No running or pending close-up jobs.\n'
+  note=""
+  log="$study/slurm-$id.out"
+  if [ "$state" != RUNNING ] && [ "$state" != PENDING ] && [ -f "$log" ]; then
+    note="$(grep -v Timetracker "$log" | grep -m1 -oE 'Pressure solve exceeded tolerance|Mass-flow error exceeded[^.]*|[Dd]ivergence[^.]*exceeded[^.]*|error stop.*|Segmentation fault' )"
+    [ "$note" = "Pressure solve exceeded tolerance" ] && note="residual gate only"
   fi
-
-  for job_id in $job_ids; do
-    ssh -S "$socket" "$host" bash -s -- "$job_id" <<'REMOTE'
-job_id="$1"
-pair_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_horizon_pair_${job_id}"
-active_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_horizon_active_${job_id}"
-[ -d "$active_root" ] || active_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g2_horizon_active_${job_id}"
-[ -d "$active_root" ] || active_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g3_horizon_active_${job_id}"
-control_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_horizon_control_${job_id}"
-[ -d "$control_root" ] || control_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g2_horizon_control_${job_id}"
-[ -d "$control_root" ] || control_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g3_horizon_control_${job_id}"
-timing_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_g2_timing100_${job_id}"
-[ -d "$timing_root" ] || timing_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_g2_timing100_32rank_${job_id}"
-[ -d "$timing_root" ] || timing_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_g2_timing100_64rank_${job_id}"
-[ -d "$timing_root" ] || timing_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_g3_timing100_64rank_${job_id}"
-[ -d "$timing_root" ] || timing_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_g3_timing100_128rank_${job_id}"
-[ -d "$timing_root" ] || timing_root="/scratch/ldayal/srp_benchmark/three_stick_closeup_g1_g3_startup_tight_128rank_${job_id}"
-
-printf 'Job %s\n' "$job_id"
-printf '%s\n' '----------------------------------------------------------------------'
-
-queue="$(squeue -j "$job_id" -h -o '%T|%M|%N|%R' 2>/dev/null)"
-if [ -n "$queue" ]; then
-  IFS='|' read -r state elapsed node reason <<EOF
-$queue
-EOF
-  printf 'Slurm: %-10s  elapsed: %-10s  node: %-8s  reason: %s\n' "$state" "$elapsed" "$node" "$reason"
-else
-  sacct -j "$job_id" -n -X --format=State,Elapsed,NodeList,ExitCode | awk 'NF {printf "Slurm: %-10s  elapsed: %-10s  node: %-8s  exit: %s\n",$1,$2,$3,$4; exit}'
-fi
-printf '%s\n' '----------------------------------------------------------------------'
-
-members="active control"
-if [ -d "$timing_root" ]; then
-  members="timing"
-elif [ -d "$active_root" ]; then
-  members="active"
-elif [ -d "$control_root" ]; then
-  members="control"
-elif [ ! -d "$pair_root" ]; then
-  printf 'Waiting for a recognized run directory or monitor output.\n'
-  printf '\n%s\n' '----------------------------------------------------------------------'
-  exit 0
-fi
-
-for member in $members; do
-  member_root="$pair_root/$member"
-  [ "$member" = active ] && [ -d "$active_root" ] && member_root="$active_root"
-  [ "$member" = control ] && [ -d "$control_root" ] && member_root="$control_root"
-  target_steps=40000
-  max_dt=0.0001
-  [ "$member" = timing ] && member_root="$timing_root" && target_steps=100
-  if [ -s "$member_root/input" ]; then
-    configured_steps="$(awk -F: '/^Max time[[:space:]]*:/ {t=$2+0} /^Max timestep size[[:space:]]*:/ {dt=$2+0} END {if (t>0 && dt>0) printf "%.0f",t/dt}' "$member_root/input")"
-    [ -n "$configured_steps" ] && target_steps="$configured_steps"
-    configured_dt="$(awk -F: '/^Max timestep size[[:space:]]*:/ {print $2+0}' "$member_root/input")"
-    [ -n "$configured_dt" ] && max_dt="$configured_dt"
-  fi
-  simulation="$member_root/monitor/simulation"
-  flow="$member_root/monitor/flow_balance"
-  label="$(printf '%s' "$member" | tr '[:lower:]' '[:upper:]')"
-
-  if [ ! -s "$simulation" ]; then
-    printf '\n%-7s waiting for monitor output...\n' "$label"
-    continue
-  fi
-
-  sim_row="$(tail -1 "$simulation")"
-  flow_row="$(tail -1 "$flow" 2>/dev/null || true)"
-  awk -v label="$label" -v flow="$flow_row" -v target="$target_steps" -v dt="$max_dt" '
-    BEGIN {
-      split(flow,f)
-    }
-    {
-      step=$1; time=$2; cfl=$4; div=$9; iterations=$10; residual=$11
-      pct=100.0*step/target
-      filled=int(pct*40.0/100.0)
-      bar=""
-      for (i=0;i<40;i++) bar=bar (i<filled ? "#" : "-")
-      printf "\n%-7s [%s] %6.2f%%\n",label,bar,pct
-      printf "        step %5d / %d   t*=%.5f / %.5f\n",step,target,time,target*dt
-      printf "        CFL %.6g   divergence %.6g\n",cfl,div
-      printf "        pressure iterations %d   residual %.6g\n",iterations,residual
-      if (length(flow)>0) {
-        printf "        mass error %.6g   pressure drop %.6g\n",f[5],f[8]
-      }
-    }
-  ' <<<"$sim_row"
+  printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
+    "$id" "${name#srp-}" "$state" "$elapsed" "${step:-0}" "${target:-0}" "$tstar" "$drop" "$miss" "${eta:-$note}"
 done
-
-printf '\n%s\n' '----------------------------------------------------------------------'
 REMOTE
-  done
+  )"; then
+    clear; printf 'Unable to connect to Sol. Check the SSH connection.\n'
+    sleep "$refresh"; continue
+  fi
 
-  printf 'Refreshes every %s s. Press Ctrl-C to exit.\n' "$refresh"
+  clear
+  printf 'SOL srp JOBS | %s | finished jobs from the last %s h\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')" "$hours"
+  printf '%-8s %-26s %-9s %-11s %-22s %-13s %-7s %-9s %-5s %s\n' \
+    JOB NAME STATE ELAPSED PROGRESS STEP/TARGET 't*' DROP MISS 'ETA / NOTE'
+  printf '%.0s-' {1..125}; printf '\n'
+  if [ -z "$table" ]; then
+    printf 'No srp jobs running, pending, or finished in the last %s h.\n' "$hours"
+  else
+    # Running first, then pending, then finished (newest job IDs first).
+    printf '%s\n' "$table" |
+      awk -F'|' '{o=($3=="RUNNING")?0:($3=="PENDING")?1:2; print o "|" $0}' |
+      sort -t'|' -k1,1n -k2,2nr | cut -d'|' -f2- |
+      awk -F'|' '
+        BEGIN {g="\033[32m"; y="\033[33m"; r="\033[31m"; c="\033[36m"; n="\033[0m"}
+        {
+          pct = ($6>0) ? 100*$5/$6 : 0; if (pct>100) pct=100
+          bar=""; for (i=0;i<15;i++) bar = bar ((i < int(pct*15/100+0.5)) ? "#" : ".")
+          col = ($3=="RUNNING") ? g : ($3=="PENDING") ? y : ($3=="COMPLETED") ? c : r
+          prog = ($6>0) ? sprintf("%s %5.1f%%", bar, pct) : "-"
+          st = ($6>0) ? sprintf("%d/%d", $5, $6) : "-"
+          printf "%-8s %-26.26s %s%-9s%s %-11s %-22s %-13s %-7s %-9s %-5s %s\n",
+            $1, $2, col, $3, n, $4, prog, st, ($7=="" ? "-" : sprintf("%.3f", $7)),
+            ($8=="" ? "-" : $8), ($9=="" ? "-" : $9), $10
+        }'
+  fi
+  [ "${ONCE:-0}" = 1 ] && break
+  printf '\nRefreshes every %s s. Ctrl-C to exit. DROP = latest sample pressure drop; MISS = steps with residual > 1e-10.\n' "$refresh"
   sleep "$refresh"
 done
