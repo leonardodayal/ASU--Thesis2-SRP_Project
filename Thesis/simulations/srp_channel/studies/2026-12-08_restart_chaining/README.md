@@ -46,12 +46,17 @@ limit.
 - **Runs, all with the same input:**
   - A runs straight through.
   - B stops at t* = 0.005 and resumes.
-  - C stops on a 20 s wallclock limit and resumes.
+  - C stops on a wallclock limit of half A's run time and resumes.
 - **Pass condition:** B's and C's monitor files and their t* = 0.01 checkpoints are byte-identical to A's.
 - **Result:**
   - 3425935 and 3426119 were invalid; the test script had bugs.
   - 3426225 (NGA2 checkpoint format): restarts worked but were not identical. The pressure drop agreed to 6 digits by t* = 0.01.
-  - Per-rank checkpoints: pending.
+  - **3426437 (per-rank checkpoints): PASSED.** B stopped at step 50 and C at step 55 (wallclock). All monitor files and the final checkpoints are byte-identical to A's. Checkpoint size: 20 MB at G1 (192x48x48).
+- **Chain test** (`input.chain_test`, t* = 0.1, 4-minute htc pieces): passed.
+  - Piece 1 (`3426594`) built the code, ran to step 624, checkpointed and queued piece 2.
+  - Piece 2 (`3426776`) started at once and finished step 1000.
+  - The monitor history is continuous.
+  - Run directory: `$SCRATCH/srp_benchmark/chain_chaintest_20261208_160540`.
 
 ## Queue-wait comparison: `queue_probe.sh`, `queue_report.py`
 
