@@ -178,3 +178,5 @@ The first submission (`3369414`-`3369419`) was cancelled: with the production so
 ## Production pressure-solver test (G1, pcg_pfmg) — 2026-12-07
 
 `input.solver.g1.pcg_pfmg.{active,control}` repeat the GCI G1 pair (`3351850`/`3351853`, `gmres_pfmg2`) with `Pressure method : pcg_pfmg`. Pass: no residual misses, net drop over t*=0.75-1 equal to 265.696 within solver tolerance, and run time no worse. If it passes, use `pcg_pfmg` for future production runs; the running G2/G3 GCI jobs keep `gmres_pfmg2`.
+
+Submitted 2026-12-07 from `bb8de2e`: active `3371133`, control `3371134`.
