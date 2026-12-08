@@ -13,6 +13,7 @@ Everything for the meeting is in this folder. The slides, PDF and images are kep
   - `overviews_all_stations/xsec_overview_<case>.png`: all ten stations for one case (`ellipse_thin`, `flat_flush`, `meas_thinseal`, `meas_pinched`, `meas_fullseal`).
   - `old_geometry_ellipse_vs_flush/xsec_compare_g1_x<X>.png`: elliptical thin walls vs flat flush walls at one station (G1, t*=1).
   - `measured_thin_vs_flush_seal/xsec_compare_measured_x<X>.png`: measured sticks, thin seal vs flush seal at one station (t*=0.5).
+- `SOURCES.md`: data sources, run IDs and method references.
 - `scripts/`: render and deck scripts. Run them with the study directory as the first argument. They need the local `paraview_data/` runs. The deck needs `pptxgenjs`.
 
 ## Conclusion shown
