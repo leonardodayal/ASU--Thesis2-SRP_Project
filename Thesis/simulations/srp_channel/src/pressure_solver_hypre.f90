@@ -20,10 +20,12 @@ contains
       character(len=32) :: method_name
       integer :: method
 
-      ! Optional 'Pressure method'; the default keeps the production solver.
-      ! gmres_pfmg2 forces a 7-point non-Galerkin coarse stencil, which can
-      ! stall when large solid regions are mixed into coarse cells.
-      call param_read('Pressure method',method_name,default='gmres_pfmg2')
+      ! Optional 'Pressure method'.  The default pcg_pfmg (Galerkin coarse
+      ! grids) converges every step with solid walls; gmres_pfmg2 forces a
+      ! 7-point non-Galerkin coarse stencil, which stalls when solid regions
+      ! are mixed into coarse cells (G1 test 2026-12-07: same net drop to six
+      ! digits, 0 vs 45/2026 residual misses, about 2.5x faster).
+      call param_read('Pressure method',method_name,default='pcg_pfmg')
       select case (trim(method_name))
       case ('gmres_pfmg2'); method=gmres_pfmg2
       case ('gmres_pfmg');  method=gmres_pfmg
