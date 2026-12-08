@@ -674,6 +674,10 @@ contains
          do k=cfg%kmin_,cfg%kmax_
             do j=cfg%jmin_,cfg%jmax_
                do i=cfg%imin_,cfg%imax_
+                  ! NGA2 never updates wall-masked faces (umask=1), so they
+                  ! must start at zero; a nonzero value would stay frozen and
+                  ! carry flow into and out of the solid cells.
+                  if (fs%umask(i,j,k).eq.1) cycle
                   fs%U(i,j,k)=sum(fs%itpr_x(:,i,j,k)*cfg%VF(i-1:i,j,k))*Uin
                end do
             end do
@@ -894,14 +898,20 @@ contains
                         if (fs%umask(i,j,k).eq.0) then
                            vf=sum(fs%itpr_x(:,i,j,k)*cfg%VF(i-1:i,j,k))
                            fs%U(i,j,k)=vf*fs%U(i,j,k)
+                        else if (fs%umask(i,j,k).eq.1) then
+                           fs%U(i,j,k)=0.0_WP
                         end if
                         if (fs%vmask(i,j,k).eq.0) then
                            vf=sum(fs%itpr_y(:,i,j,k)*cfg%VF(i,j-1:j,k))
                            fs%V(i,j,k)=vf*fs%V(i,j,k)
+                        else if (fs%vmask(i,j,k).eq.1) then
+                           fs%V(i,j,k)=0.0_WP
                         end if
                         if (fs%wmask(i,j,k).eq.0) then
                            vf=sum(fs%itpr_z(:,i,j,k)*cfg%VF(i,j,k-1:k))
                            fs%W(i,j,k)=vf*fs%W(i,j,k)
+                        else if (fs%wmask(i,j,k).eq.1) then
+                           fs%W(i,j,k)=0.0_WP
                         end if
                      end do
                   end do
