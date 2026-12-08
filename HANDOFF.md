@@ -1,6 +1,6 @@
 # Project Handoff
 
-- 2026-12-08: By user decision, the high-resolution run comes first, using the original ellipse setup. `input.hires.{active,control}` (768x192x48, GCI geometry, t*=1) and `submit_hires.sh` are on branch `experiment/closeup-hires-xy4`; not yet submitted. The staggered three-sheet work is paused (no code written).
+- 2026-12-08: By user decision, the high-resolution run comes first, using the original ellipse setup. `input.hires.{active,control}` (768x192x48, GCI geometry, t*=1) and `submit_hires.sh` were submitted from Sol checkout `4a9b7ab` on branch `experiment/closeup-hires-xy4`: active `3420830`, control `3420831` (pending). Do not pull on Sol until both have started compiling. The staggered three-sheet work is paused (no code written).
 
 - 2026-12-08: Advisor direction recorded in `SupportingDocuments/Dec08Meeting.md`. Next: three sheets in series, aligned and staggered (middle sheet shifted half a pitch), at 768x192x48 (4x G1 in x and y), with slip outer walls; then adsorption concentration. Blocked on the sheet spacing and on choosing the sheet geometry (original ellipses with full walls vs measured tapered with a flush full seal). The staggered case needs a per-sheet y-offset in `simulation.f90` and `geometry.f90`.
 
