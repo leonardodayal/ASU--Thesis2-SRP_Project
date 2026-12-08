@@ -1,5 +1,7 @@
 # To-Do List (Leonardo Dayal)
 
+- **Fully packed pressure data received (2026-12-07):** `dp = 164.23 U` Pa; filed under `PhysicalMeasurments/fully_packed_2026-12-01/`. Recalibrate the CFD alpha (current one is 3-5 times too permeable). Ask Ramesh which mesh the 5 g packet uses, and how far from the seal the 3.175 mm was measured. Decide whether the slides, photos and email may be committed to the public repo.
+
 - **Fully packed packet geometry received (2026-12-07):** 5 g total fill; calipers give 3.81 mm maximum stick thickness, about 3.18 mm near the seals. The CFD sticks (provisional 6.0 mm ellipses tapering to zero) are too thick and too tapered. Get Ramesh's 5 g pressure series as a file (with the blank and mesh), the location of the near-seal measurement and the end profile at the seal, and the seal depth. Then rebuild the close-up geometry (about 3.2-3.8 mm sticks with a mild taper), recalibrate alpha, and only then run the final G1-G3.
 
 - **Wall verification for advisor (benchmark done):** aligned walls exact to second order; driver bug (frozen wall faces) found and fixed, production unaffected. Remaining limitation: cut-wall placement errs up to about 10% in channel resistance at G1/G2 (staircase snap and VF forcing). Decide whether to align separator faces with grid lines (e.g. ny=75/150/300) for the GCI. Resubmit the G3 GCI pair (cancelled 2026-12-07 on a wrong premise).
