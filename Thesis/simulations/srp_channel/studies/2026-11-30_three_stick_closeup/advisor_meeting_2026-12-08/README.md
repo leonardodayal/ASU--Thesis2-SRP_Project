@@ -2,8 +2,9 @@
 
 Everything for the meeting is in this folder. The slides, PDF and images are kept local (ignored by git). The scripts that make them are committed.
 
-- `separator_jets_conclusion_2026-12-08.pptx`: 13-slide deck with speaker notes. `.pdf` is the same deck exported from Keynote.
+- `separator_jets_conclusion_2026-12-08.pptx`: 14-slide deck with speaker notes. `.pdf` is the same deck exported from Keynote.
 - `figures/`: longitudinal (x-y) velocity contours used in the deck.
+  - `figures/configuration_schematics/`: small sketches of each wall and stick configuration (stick outline, wall depth, and whether there are thin tips, gaps or a flush seal). `configurations_overview.png` shows all seven side by side. The `icon_*.png` versions have no text and are used on the slides. Made by `scripts/render_schematics.py`.
   - `g1_ellipse_thin_jets_xy_t1.png`: production G1, elliptical sticks with thin separators (jets).
   - `g1_four_panel_shape_depth_xy_t1.png`: ellipse vs flat sticks, thin vs full-depth walls.
   - `g1_flatfull_flush_xy_t1.png`: flat sticks with flush full-depth walls (no jets).

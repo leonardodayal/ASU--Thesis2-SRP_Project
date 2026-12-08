@@ -52,6 +52,15 @@ function stat(slide, x, y, w, big, small, color) {
   txt(slide, small, { x, y: y + 0.82, w, h: 0.8, fontSize: 14, color: C.text2 });
 }
 
+const SCH = D + "/figures/configuration_schematics/";
+const ICON_LABEL = { ellipse_thin: "Elliptical sticks, thin wall", flat_thin: "Flat sticks, thin wall", ellipse_full: "Elliptical, full-depth wall",
+  flat_flush: "Flat sticks, flush wall", meas_thinseal: "Measured, thin seal", meas_pinched: "Measured, pinched", meas_fullseal: "Measured, flush seal" };
+function icon(slide, key, x, y, h, label) {
+  const w = h * 240 / 450;
+  slide.addImage({ path: SCH + "icon_" + key + ".png", x, y, w, h, altText: "Schematic: " + ICON_LABEL[key], objectName: "icon " + key });
+  if (label) txt(slide, ICON_LABEL[key], { x: x - 0.35, y: y + h + 0.05, w: w + 0.7, h: 0.5, fontSize: 10, color: "5B7A99", align: "center" });
+}
+
 // 1. Title
 pres.addSection({ title: "Conclusion" });
 let s = pres.addSlide({ masterName: "DARK", sectionTitle: "Conclusion" });
@@ -83,7 +92,8 @@ s.addNotes("Three messages. (1) The numerical method is not the cause; we tested
 pres.addSection({ title: "Evidence" });
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evidence" });
 s.addText("What we saw: fast streaks behind every separator", { placeholder: "title" });
-s.addImage({ path: D + "/figures/g1_ellipse_thin_jets_xy_t1.png", x: 0.6, y: 1.4, w: 8.0, h: 8.0 * 784 / 1190, altText: "x-velocity contour with streamlines, elliptical sticks with thin separators, showing red jets behind each separator" });
+icon(s, "ellipse_thin", 7.95, 1.6, 1.9, false);
+s.addImage({ path: D + "/figures/g1_ellipse_thin_jets_xy_t1.png", x: 0.6, y: 1.4, w: 7.2, h: 7.2 * 784 / 1190, altText: "x-velocity contour with streamlines, elliptical sticks with thin separators, showing red jets behind each separator" });
 stat(s, 9.2, 1.6, 3.6, "2.2×", "inlet speed just behind each separator", HEX.accent1);
 stat(s, 9.2, 3.3, 3.6, "65%", "of the flow within 0.02 of the walls (uniform flow: 32%)", HEX.accent1);
 txt(s, "G1 production run, elliptical sticks 6 mm thick, 0.02-deep separators, t* = 1.", { x: 9.2, y: 5.2, w: 3.6, h: 1.0, fontSize: 12, color: "5B7A99" });
@@ -106,6 +116,13 @@ checks.forEach(([h, b], i) => {
 });
 s.addNotes("If the jets were a solver problem, at least one of these would fail. Mass is conserved to machine precision; the separators reproduce an analytic Poiseuille solution; switching pressure solvers changes nothing; and the flow through each row of the stick is exactly what Darcy's law gives for that row's thickness. The thin rows near the seals carry more flow simply because they are thin.");
 
+// 4b. Configurations
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evidence" });
+s.addText("The configurations we compared", { placeholder: "title" });
+s.addImage({ path: SCH + "configurations_overview.png", x: 0.6, y: 1.45, w: 12.1, h: 12.1 * 813 / 2505, altText: "Top-view schematics of the seven stick and wall configurations, to scale" });
+txt(s, "The first four use the provisional G1 dimensions (same stick area); the last three use the measured 5 g packet. Only the stick outline and the wall depth change between them.", { x: 0.6, y: 5.75, w: 12.1, h: 0.8, fontSize: 15 });
+s.addNotes("Top view of one separator between two sticks, drawn to scale. Two ways for air to bypass the porous medium: a thin tip, where the stick thins towards the seal, and an open gap, where the wall is shallower than the stick end. Every configuration with either feature shows jets; the two flush cases show none.");
+
 // 5. Geometry tests
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evidence" });
 s.addText("Changing only the geometry removes the jets", { placeholder: "title" });
@@ -117,13 +134,16 @@ s.addTable([
   ["Ellipse, full-depth walls", { text: "jets move beside walls", options: { align: "center" } }, { text: "0.65", options: { align: "center" } }],
   ["Flat, flush walls", { text: "1.20", options: { align: "center", color: C.accent2, bold: true } }, { text: "0.30", options: { align: "center", color: C.accent2, bold: true } }],
 ], { x: 8.8, y: 1.5, w: 4.0, colW: [1.8, 1.1, 1.1], fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.5, color: "C9D3DD" }, rowH: 0.5 });
-txt(s, "Uniform flow gives a near-wall share of 0.32. Same stick area, permeability and grid in all four runs.", { x: 8.8, y: 4.4, w: 4.0, h: 1.2, fontSize: 12, color: "5B7A99" });
+["ellipse_thin", "flat_thin", "ellipse_full", "flat_flush"].forEach((k, i) => icon(s, k, 8.95 + i * 1.0, 5.25, 1.1, false));
+["Ellipse thin", "Flat thin", "Ellipse full", "Flat flush"].forEach((l, i) => txt(s, l, { x: 8.75 + i * 1.0, y: 6.4, w: 1.0, h: 0.3, fontSize: 10, color: "5B7A99", align: "center" }));
+txt(s, "Uniform flow gives a near-wall share of 0.32. Same stick area, permeability and grid in all four runs.", { x: 8.8, y: 4.3, w: 4.0, h: 0.8, fontSize: 12, color: "5B7A99" });
 s.addNotes("Four runs that differ only in geometry. Flat ends of equal area cut the jets from 2.2 to 1.6; making the separators as deep as the stick removes them completely. For ellipses, deeper walls only move the jets alongside the wall, because the low-resistance path is the taper itself. Same solver, same grid: only geometry changed, and the jets follow the geometry.");
 
 // 6. Flush case
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evidence" });
 s.addText("Flush walls: uniform flow and ordinary wakes", { placeholder: "title" });
-s.addImage({ path: D + "/figures/g1_flatfull_flush_xy_t1.png", x: 0.6, y: 1.4, w: 8.0, h: 8.0 * 784 / 1190, altText: "x-velocity contour for flat sticks with flush full-depth separators: uniform flow, slow wakes behind walls" });
+icon(s, "flat_flush", 7.95, 1.6, 1.9, false);
+s.addImage({ path: D + "/figures/g1_flatfull_flush_xy_t1.png", x: 0.6, y: 1.4, w: 7.2, h: 7.2 * 784 / 1190, altText: "x-velocity contour for flat sticks with flush full-depth separators: uniform flow, slow wakes behind walls" });
 stat(s, 9.2, 1.5, 3.6, "< 1%", "velocity variation inside the sticks (1.209–1.221): equal path length, equal flow", HEX.accent2);
 stat(s, 9.2, 3.2, 3.6, "1 / 0.84", "= 1.19: walls block 16% of the section, so all sticks speed up evenly — not a jet", HEX.accent2);
 stat(s, 9.2, 4.9, 3.6, "0.48", "behind each wall: a slow wake, the opposite of the elliptical case", HEX.accent2);
@@ -131,11 +151,12 @@ s.addNotes("Row-by-row check confirms the model is truly flush: every row crosse
 
 // 7-8. Cross-sections
 pres.addSection({ title: "Cross-sections" });
-[["xsec_overview_ellipse_thin.png", "Cross-sections, elliptical sticks: jets form at the walls", "Red bands appear at every wall from x ≈ 1.98, peak at 2.2× by x = 2.06, and persist past x = 2.5."],
- ["xsec_overview_flat_flush.png", "Cross-sections, flush walls: flow stays uniform", "Through the sticks the section is one flat colour (1.2×); the walls leave slow blue wakes that fade by x = 2.9."]].forEach(([f, t, cap]) => {
+[["xsec_overview_ellipse_thin.png", "Cross-sections, elliptical sticks: jets form at the walls", "Red bands appear at every wall from x ≈ 1.98, peak at 2.2× by x = 2.06, and persist past x = 2.5.", "ellipse_thin"],
+ ["xsec_overview_flat_flush.png", "Cross-sections, flush walls: flow stays uniform", "Through the sticks the section is one flat colour (1.2×); the walls leave slow blue wakes that fade by x = 2.9.", "flat_flush"]].forEach(([f, t, cap, k]) => {
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Cross-sections" });
   s.addText(t, { placeholder: "title" });
-  s.addImage({ path: D + "/cross_sections/overviews_all_stations/" + f, x: 0.6, y: 1.35, w: 12.1, h: 12.1 * 988 / 2210, altText: "y-z cross-sections of streamwise velocity at ten x stations" });
+  icon(s, k, 0.75, 1.9, 2.4, true);
+  s.addImage({ path: D + "/cross_sections/overviews_all_stations/" + f, x: 2.1, y: 1.35, w: 10.6, h: 10.6 * 988 / 2210, altText: "y-z cross-sections of streamwise velocity at ten x stations" });
   txt(s, cap + "  Sticks are straight in z, so each section is a set of horizontal bands. Stations x = 1.0 to 2.9; same colour scale on both slides.", { x: 0.6, y: 6.85, w: 11.6, h: 0.5, fontSize: 13, color: "5B7A99" });
   s.addNotes("Slices across the channel at x = 1.0 (inlet), 1.95, 1.98, 2.0 (stick centre), 2.02, 2.06, 2.1, 2.2, 2.5 and 2.9. Individual side-by-side comparisons for each station are in the cross_sections folder.");
 });
@@ -170,18 +191,19 @@ s.addNotes("Measured geometry from Ramesh: 3.81 mm thick at the centre, about 3.
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Measured geometry" });
 s.addText("With the measured sticks, the seal depth decides the jets", { placeholder: "title" });
 s.addImage({ path: D + "/figures/measured_geometry_seal_xy_t05.png", x: 0.6, y: 1.35, w: 12.1, h: 12.1 * 623 / 2530, altText: "x-velocity for measured sticks: tapered thin seal, pinched thin seal, and flush full-depth seal" });
-[["1.7–2.1×", "behind a thin (0.74 mm) seal: open pockets beside it feed a jet", HEX.accent1, 0.6],
- ["2.1×", "worst case: ends pinching to the seal line", HEX.accent1, 4.75],
- ["1.17×", "flush seal: uniform flow, slow wake behind the wall (0.71)", HEX.accent2, 8.9]].forEach(([b, t, col, x]) => stat(s, x, 4.55, 3.8, b, t, col));
+[["1.7–1.9×", "behind a thin (0.74 mm) seal: open gaps beside it feed a jet", HEX.accent1, 0.6, "meas_thinseal"],
+ ["2.1×", "worst case: ends pinching to the seal line", HEX.accent1, 4.75, "meas_pinched"],
+ ["1.17×", "flush seal: uniform flow, slow wake behind the wall (0.71)", HEX.accent2, 8.9, "meas_fullseal"]].forEach(([b, t, col, x, k]) => { icon(s, k, x, 4.6, 1.5, false); stat(s, x + 1.0, 4.55, 2.95, b, t, col); });
 txt(s, "Peak u at x = 2.04–2.06; t* = 0.5; 540×75×75 grid with every wall face on a cell face. Jets decay to the inlet speed by x ≈ 2.6–2.9.", { x: 0.6, y: 6.55, w: 12.1, h: 0.5, fontSize: 12, color: "5B7A99" });
 s.addNotes("Same measured sticks, only the seal changes. With a thin seal the sticks are 3.8 mm thick but the seal only 0.74 mm deep, so there are open pockets on both sides of it where the air bypasses most of the porous medium; that feeds a jet of about 1.7 to 2.1 times inlet. If the seal fills the full stick depth, the flow is uniform and there is only a wake. So the key physical measurement is the real seal depth and profile.");
 
 // 9c. Measured cross-sections
-[["xsec_overview_meas_thinseal.png", "Cross-sections, measured sticks with thin seal", "Jet bands at each wall from x ≈ 2.0, peak about 2× at x = 2.04, gone by x = 2.9."],
- ["xsec_overview_meas_fullseal.png", "Cross-sections, measured sticks with flush seal", "Uniform bands through the sticks; slow wakes behind the walls, no jets."]].forEach(([f, t, cap]) => {
+[["xsec_overview_meas_thinseal.png", "Cross-sections, measured sticks with thin seal", "Jet bands at each wall from x ≈ 2.0, peak about 2× at x = 2.04, gone by x = 2.9.", "meas_thinseal"],
+ ["xsec_overview_meas_fullseal.png", "Cross-sections, measured sticks with flush seal", "Uniform bands through the sticks; slow wakes behind the walls, no jets.", "meas_fullseal"]].forEach(([f, t, cap, k]) => {
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Measured geometry" });
   s.addText(t, { placeholder: "title" });
-  s.addImage({ path: D + "/cross_sections/overviews_all_stations/" + f, x: 0.6, y: 1.35, w: 12.1, h: 12.1 * 988 / 2210, altText: "y-z cross-sections of streamwise velocity at ten x stations, measured geometry" });
+  icon(s, k, 0.75, 1.9, 2.4, true);
+  s.addImage({ path: D + "/cross_sections/overviews_all_stations/" + f, x: 2.1, y: 1.35, w: 10.6, h: 10.6 * 988 / 2210, altText: "y-z cross-sections of streamwise velocity at ten x stations, measured geometry" });
   txt(s, cap + "  Stations x = 1.0 to 2.9; same colour scale as the G1 cross-sections.", { x: 0.6, y: 6.85, w: 11.6, h: 0.5, fontSize: 13, color: "5B7A99" });
   s.addNotes("Same ten stations as the G1 slides. The side-by-side thin vs flush comparison at each station is in the cross_sections folder (xsec_compare_measured_*).");
 });
