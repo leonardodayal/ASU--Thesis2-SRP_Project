@@ -198,6 +198,13 @@ Flat sticks with full-depth separators (`3398851`): no jets.
 - The flow share within 0.02 of the walls is 0.30 at x=2.1, close to uniform (0.32).
 - So taper plus pockets fully explain the jets.
 
+Elliptical sticks with full-depth separators (`3398853`): the jets move rather than disappear.
+- Directly behind each wall there is now a wake (u 0.39 at x=2.06).
+- Two streams form along the sides of each wall instead (maximum 2.95, in a one-cell gap on G1, so not a reliable magnitude) and merge behind it by x=2.2 (u 1.6).
+- The near-wall flow share at x=2.1 stays at 0.65, as in production. The stick rows still follow Darcy's law.
+- For ellipses the taper alone produces the jets, and wall depth hardly matters. For flat sticks the pockets are the only source of the residual streak. This corrects an earlier verbal estimate that the pockets carried about a third of the elliptical jet.
+- Four-panel figure: ignored `paraview_data/renders/g1_four_panel_shape_depth_xy_t1.png`. Added to the study guide as T8/T9.
+
 Aligned G2 active `3378487` runs about 3 times slower than its control (9 steps/min, ETA about 19 h): node `sc052` is shared and overloaded (CPU load 131 of 128). Exclusive-node copy `3399121` submitted; cancel whichever is slower once the copy starts.
 
 **Overnight set (`submit_overnight.sh`, from `506073b`):**
