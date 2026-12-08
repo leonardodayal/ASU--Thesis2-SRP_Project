@@ -282,7 +282,20 @@ All four pairs pass `check_ellipse_horizon.py --final-time 0.5` (window t*=0.375
 - Doubling ny changes the pinched drop by -1.3%, so the stick ends are adequately resolved at ny=75 for the pressure drop.
 - The modelled mesh skin (`Mesh linear resistance : 1`) adds only about 2 to p* (0.1 Pa), so the CFD drop is effectively stick-only. The alphas above fold the mesh into the sticks. If the 5 g packet uses the two-layer MT40 mesh (10.4 Pa at 0.2 m/s), the stick target falls to p* = 465 and alpha* to about 6.0e-8 (thin seal), with the mesh modelled separately (about 216 p*). This waits on Ramesh's answer about the mesh.
 - The alpha estimates are a linear rescaling (drop ∝ 1/alpha). Bypass flow makes the true response slightly sub-linear, so they slightly under-correct.
-- These runs wrote only the t=0 Ensight state: their `Ensight output period : 1` was inherited from the G1 template while `Max time` was cut to 0.5. Fixed in `4fa76d8` (period 0.25). The three ny=75 actives were rerun for fields as `3416058` (thinseal), `3416059` (fullseal) and `3416060` (pinched). Their drops should reproduce the table.
+- These runs wrote only the t=0 Ensight state: their `Ensight output period : 1` was inherited from the G1 template while `Max time` was cut to 0.5. Fixed in `4fa76d8` (period 0.25). The three ny=75 actives were rerun for fields as `3416058` (thinseal), `3416059` (fullseal) and `3416060` (pinched). Their drops reproduce the table exactly.
+
+Jets with the measured sticks (field reruns, t*=0.5, `jet_grid.py`):
+
+| Case | Peak u at x=2.04 / 2.06 | u behind wall at x=2.06 | Near-wall share at x=2.1 |
+|---|---|---|---|
+| tapered, thin seal (`3416058`) | 1.86 / 1.72 | 1.72 | 0.41 |
+| pinched, thin seal (`3416060`) | 2.11 / 1.96 | 1.96 | 0.44 |
+| tapered, flush seal (`3416059`) | 1.21 / 1.17 | 0.71 (wake) | 0.30 |
+
+- Uniform flow gives a near-wall share of 0.32.
+- With the measured near-flat sticks, a thin seal still produces jets: the open pockets beside the 0.74 mm seal let air bypass most of the 3.8 mm stick. A flush seal removes them. The jets decay to the inlet speed by x≈2.6-2.9.
+- This corrects the earlier expectation that near-flat measured sticks would make the jets weak: that holds only if the seal fills the stick depth. **The seal depth and profile now decide whether the real device has jets.**
+- Renders and the advisor deck are in `advisor_meeting_2026-12-08/`.
 
 Pending exclusive copy `3399121` (aligned G2 active) will build from `5d840e2` instead of `506073b`. The only source change is the new tapered option, so the elliptical path is unchanged.
 
