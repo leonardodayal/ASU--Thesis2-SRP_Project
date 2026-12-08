@@ -211,6 +211,33 @@ Aligned G2 active `3378487` runs about 3 times slower than its control (9 steps/
 - Grid-aligned walls (`input.align.g{1,2}.*`; nx=200/400, ny=75/150, other settings as GCI G1/G2): every separator and closure face lies on a cell face. The local G1 init has 0 cut cells. Separates cut-wall error from resolution in the G1 to G2 change (+6.3%) and in the jet peak. Jobs: G1 `3378486`/`3378491`, G2 `3378487`/`3378492`.
 - Inlet-speed sweep (`input.speed{0.5,2}.g1.*`, Inlet velocity 0.5 and 2 = 0.1 and 0.4 m/s): tests whether the drop scales linearly with U, like the November 5 line, and whether the jets change with speed. Jobs: 0.5 `3378488`/`3378493`, 2 `3378490`/`3378494`.
 
+## Measured-geometry close-up (provisional) — 2026-12-07
+
+New optional input `Rod cross section : tapered` (`5d840e2`), with `Rod edge thickness`: flat stick ends, with a parabolic streamwise thickness from `Rod thickness` at the centre to `Rod edge thickness` at the ends. The default path (`ellipse`) is unchanged.
+
+Inputs `input.meas.{thinseal,fullseal}.{active,control}` use Ramesh's fully packed 5 g packet:
+- stick thickness 0.0381 (3.81 mm) at the centre and 0.03175 (3.175 mm) at the ends;
+- height 0.105 (12.5 mm pitch minus the 2 mm seal);
+- 2 mm seals (wall thickness 0.020).
+
+The grid is 540x75x75: dx=0.0037, so 10.3 cells across the stick (the advisor's at-least-10-cells criterion), and every wall face lies on a cell face.
+
+The seal depth is unknown, so two values bracket it:
+- `thinseal`: 0.74 mm (2 cells), with open pockets beside the seal;
+- `fullseal`: 3.175 mm, the seal spanning the stick end.
+
+Local init: the represented area error is 9e-4%, and each row's chord matches the measured profile to better than 0.1%.
+
+Assumptions that remain provisional:
+- the parabolic taper between the two measured thicknesses;
+- the flat stick end at the seal;
+- alpha from the November 5 effective fit, since the 5 g pressure series has not been received;
+- the mesh skin unchanged.
+
+Submitted from `5d840e2` (60 ranks): thinseal `3399323`/`3399324`, fullseal `3399325`/`3399326`.
+
+Pending exclusive copy `3399121` (aligned G2 active) will build from `5d840e2` instead of `506073b`. The only source change is the new tapered option, so the elliptical path is unchanged.
+
 ## Separator-channel Poiseuille benchmark — 2026-12-07
 
 Verifies the interior separators (no-slip, impermeability and position) against an exact solution. The separators are extended to x=1.5-2.5 (`Separator wall depth : 1.0`) with no sticks (`alpha=1e30`, no mesh skin), so they form three parallel-plate channels of width h. Fully developed flow must give `u(y)=1.5 Ubar (1-(2(y-yc)/h)^2)` and `dp/dx=-12 mu Ubar/h^2`, with `Ubar=Uin Ly/(3h)` and one third of the flow in each channel. At fixed flow rate dp/dx scales as 1/h^3, so a 1% error in wall position gives about a 3% gradient error, and any leakage or slip shows up directly.
