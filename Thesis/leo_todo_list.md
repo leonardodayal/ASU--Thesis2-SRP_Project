@@ -1,6 +1,6 @@
 # To-Do List (Leonardo Dayal)
 
-- **Wall verification for advisor:** Poiseuille benchmark jobs `3369414`-`3369419` running (aligned and cut walls, G1-G3). When done, run `poiseuille_check.py` and prepare three figures: wall geometry overlay, sheet flux accounting, Poiseuille convergence.
+- **Wall verification for advisor:** Poiseuille benchmark jobs `3370664`-`3370669` running (pcg_pfmg; first set cancelled after gmres_pfmg2 stalled) (aligned and cut walls, G1-G3). When done, run `poiseuille_check.py` and prepare three figures: wall geometry overlay, sheet flux accounting, Poiseuille convergence.
 
 - **Tip-jet sensitivity done:** Ergun +9.7% (jets barely change), 0.5 mm seal +25.4% (tip rows closed, jets 2.2 to 1.8). Ask the advisor/experiment for the real seal width, stick cross-section shape, and bead size/porosity; the pressure drop is more sensitive to these than to the grid.
 
