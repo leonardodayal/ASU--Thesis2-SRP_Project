@@ -47,11 +47,11 @@ cd "$root"; status=0
 for c in B C; do
   for m in simulation flow_balance flow_split cfl; do
     if cmp -s "A/monitor/$m" "$c/monitor/$m"; then echo "$c monitor/$m identical"
-    else echo "$c monitor/$m DIFFERS"; diff "A/monitor/$m" "$c/monitor/$m" | head -6; status=1; fi
+    else echo "$c monitor/$m DIFFERS"; { diff "A/monitor/$m" "$c/monitor/$m" | head -6; } || true; status=1; fi
   done
-  if cmp -s A/restart/data_1.00000E-02 "$c/restart/data_1.00000E-02"; then echo "$c final checkpoint identical"
+  if diff -rq A/restart/data_1.00000E-02 "$c/restart/data_1.00000E-02" >/dev/null; then echo "$c final checkpoint identical"
   else echo "$c final checkpoint DIFFERS"; status=1; fi
 done
-ls -l A/restart
+du -sh A/restart/*
 echo "Test root: $root"
 [ $status -eq 0 ] && echo "RESTART TEST PASSED" || { echo "RESTART TEST FAILED"; exit 1; }

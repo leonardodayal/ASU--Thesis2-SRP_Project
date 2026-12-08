@@ -14,7 +14,6 @@ module simulation
    use ensight_class,     only: ensight
    use event_class,       only: event
    use monitor_class,     only: monitor
-   use pardata_class,     only: pardata
    use pressure_solver_factory, only: pressure_solver_name
    implicit none
    private
@@ -49,9 +48,9 @@ module simulation
    real(WP), target :: split_mfr_sum,split_fraction_sum,flow_maldistribution
    real(WP), target :: sheet_delta_p_sum,stack_sample_delta_p,sheet_delta_p_closure
    logical :: write_ensight
-   ! Checkpoint/restart: U, V, W, P, t, dt and the step number are saved; the
-   ! geometry, masks and audits are rebuilt from the input on every start.
-   type(pardata) :: df
+   ! Checkpoint/restart: each rank saves its U, V, W and P blocks including
+   ! ghost cells (so a restart is bit-for-bit), with t, dt and the step number.
+   ! Geometry, masks and audits are rebuilt from the input on every start.
    type(event)   :: save_evt
    logical :: restarted
    real(WP) :: wallclock_limit
@@ -891,7 +890,6 @@ contains
          use string,   only: str_medium
          use filesys,  only: makedir,isdir
          character(len=str_medium) :: filename
-         real(WP) :: step
          save_evt=event(time=time,name='Restart output')
          call param_read('Restart output period',save_evt%tper,default=0.0_WP)
          call param_read('Max wallclock time',wallclock_limit,default=huge(1.0_WP))
@@ -901,22 +899,10 @@ contains
             if (.not.isdir('restart')) call makedir('restart')
          end if
          if (restarted) then
-            call df%initialize(pg=cfg,iopartition=[cfg%npx,cfg%npy,cfg%npz],fdata=trim(filename))
-            call df%pull(name='U',var=fs%U)
-            call df%pull(name='V',var=fs%V)
-            call df%pull(name='W',var=fs%W)
-            call df%pull(name='P',var=fs%P)
-            call df%pull(name='t' ,val=time%t )
-            call df%pull(name='dt',val=time%dt)
-            call df%pull(name='n' ,val=step)
-            time%n=nint(step)
+            call read_restart(trim(filename))
             time%told=time%t-time%dt
             call fs%interp_vel(Ui,Vi,Wi)
             call fs%get_div()
-         else
-            call df%initialize(pg=cfg,iopartition=[cfg%npx,cfg%npy,cfg%npz],&
-            &                  filename=trim(cfg%name),nval=3,nvar=4)
-            df%valname=['dt','t ','n ']; df%varname=['U','V','W','P']
          end if
       end block perform_restart
 
@@ -1190,30 +1176,53 @@ contains
       end do
    end subroutine simulation_run
 
-   !> Write U, V, W, P, t, dt and n to restart/data_<t>, then record its name
-   !> in restart/latest so the next batch segment knows where to resume.
+   !> Write restart/data_<t>/rank_<rank>: t, dt, n and this rank's U, V, W, P
+   !> blocks with ghost cells. Then record the folder in restart/latest so the
+   !> next batch segment knows where to resume.
    subroutine write_restart
       use string,  only: str_medium
+      use filesys, only: makedir
       use mpi_f08, only: MPI_BARRIER
       implicit none
-      character(len=str_medium) :: timestamp
+      character(len=str_medium) :: timestamp,folder,fname
       integer :: iunit,ierr
       write(timestamp,'(es12.5)') time%t
-      call df%push(name='t' ,val=time%t )
-      call df%push(name='dt',val=time%dt)
-      call df%push(name='n' ,val=real(time%n,WP))
-      call df%push(name='U' ,var=fs%U)
-      call df%push(name='V' ,var=fs%V)
-      call df%push(name='W' ,var=fs%W)
-      call df%push(name='P' ,var=fs%P)
-      call df%write(fdata='restart/data_'//trim(adjustl(timestamp)))
+      folder='restart/data_'//trim(adjustl(timestamp))
+      if (cfg%amRoot) call makedir(trim(folder))
+      call MPI_BARRIER(cfg%comm,ierr)
+      write(fname,'(a,"/rank_",i5.5)') trim(folder),cfg%rank
+      open(newunit=iunit,file=trim(fname),form='unformatted',access='stream',status='replace',action='write')
+      write(iunit) cfg%nproc,cfg%imino_,cfg%imaxo_,cfg%jmino_,cfg%jmaxo_,cfg%kmino_,cfg%kmaxo_
+      write(iunit) time%t,time%dt,time%n
+      write(iunit) fs%U,fs%V,fs%W,fs%P
+      close(iunit)
       call MPI_BARRIER(cfg%comm,ierr)
       if (cfg%amRoot) then
          open(newunit=iunit,file='restart/latest',status='replace',action='write')
-         write(iunit,'(a)') 'restart/data_'//trim(adjustl(timestamp))
+         write(iunit,'(a)') trim(folder)
          close(iunit)
       end if
    end subroutine write_restart
+
+   !> Read a checkpoint written by write_restart with the same decomposition.
+   subroutine read_restart(folder)
+      use string,   only: str_medium
+      use messager, only: die
+      implicit none
+      character(len=*), intent(in) :: folder
+      character(len=str_medium) :: fname
+      integer :: iunit,ierr,nproc
+      integer, dimension(6) :: bounds
+      write(fname,'(a,"/rank_",i5.5)') folder,cfg%rank
+      open(newunit=iunit,file=trim(fname),form='unformatted',access='stream',status='old',action='read',iostat=ierr)
+      if (ierr.ne.0) call die('[read_restart] Cannot open '//trim(fname))
+      read(iunit) nproc,bounds
+      if (nproc.ne.cfg%nproc.or.any(bounds.ne.[cfg%imino_,cfg%imaxo_,cfg%jmino_,cfg%jmaxo_,cfg%kmino_,cfg%kmaxo_])) &
+      &  call die('[read_restart] Checkpoint has a different grid or Partition: '//trim(fname))
+      read(iunit) time%t,time%dt,time%n
+      read(iunit) fs%U,fs%V,fs%W,fs%P
+      close(iunit)
+   end subroutine read_restart
 
    subroutine simulation_final
       implicit none

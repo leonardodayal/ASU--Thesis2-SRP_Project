@@ -13,11 +13,12 @@ limit.
 | `Max wallclock time` | unlimited | Seconds after start-up. The run writes a checkpoint and exits normally. |
 | `Restart from` | empty | A checkpoint to resume from, e.g. `restart/data_5.00000E-03`. |
 
-- **What a checkpoint holds:** U, V, W, P, t, dt and the step number, written to `restart/data_<t>`. `restart/latest` names the newest checkpoint.
+- **What a checkpoint holds:** U, V, W, P, t, dt and the step number. Each rank writes its own block, ghost cells included, to `restart/data_<t>/rank_<n>`. `restart/latest` names the newest checkpoint.
+- **Why not NGA2's own checkpoint format:** it stores only interior cells. A restart then refills the ghost cells at the slip walls, inflow and outflow differently for one step. That gave a visible jolt (Wmax ×2.3 at the first restarted step, test 3426225).
 - **Rebuilt on every start:** geometry, masks and audits, from the input.
 - **Monitor files:** on restart they are appended, not replaced. A chained run therefore has one continuous history.
 - **Ensight output:** NGA2 keeps the case file's earlier times on restart.
-- **Same grid and rank count:** use the same grid and the same `Partition` as the run that wrote the checkpoint.
+- **Same grid and rank count:** use the same grid and the same `Partition` as the run that wrote the checkpoint. The driver stops with an error otherwise.
 
 ## Chained runs
 
@@ -47,7 +48,10 @@ limit.
   - B stops at t* = 0.005 and resumes.
   - C stops on a 20 s wallclock limit and resumes.
 - **Pass condition:** B's and C's monitor files and their t* = 0.01 checkpoints are byte-identical to A's.
-- **Result:** pending (job 3425935).
+- **Result:**
+  - 3425935 and 3426119 were invalid; the test script had bugs.
+  - 3426225 (NGA2 checkpoint format): restarts worked but were not identical. The pressure drop agreed to 6 digits by t* = 0.01.
+  - Per-rank checkpoints: pending.
 
 ## Queue-wait comparison: `queue_probe.sh`, `queue_report.py`
 
