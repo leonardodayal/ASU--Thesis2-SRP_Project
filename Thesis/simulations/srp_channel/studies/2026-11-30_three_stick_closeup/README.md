@@ -164,6 +164,10 @@ Ergun barely changes the tip flow; most of its +9.7% is the inertial term at the
 
 **Flat-end test (setup vs solver):** new optional input `Rod cross section : rectangle` (default `ellipse`) makes each stick a rectangle with exact cell-overlap fractions. `input.sens.g1.flat.{active,control}` use rectangular sticks of the same area (thickness `pi/4*0.060=0.04712`, height 0.105), so the Darcy chord is equal at every height; everything else is the GCI G1 input. If the jets come from the ellipse shape, the flow leaving the sticks should be nearly uniform; if they persist, the solver is suspect. Local G1 init: represented stick area matches the nominal to 1e-13. Submitted 2026-12-07 from `583692c`: active `3378101`, control `3378102` (stuck in MPI start-up on node sc013, cancelled; resubmitted as `3378435` with `--exclude=sc013`).
 
+**Overnight set (`submit_overnight.sh`, from `506073b`):**
+- Grid-aligned walls (`input.align.g{1,2}.*`; nx=200/400, ny=75/150, other settings as GCI G1/G2): every separator and closure face lies on a cell face. The local G1 init has 0 cut cells. Separates cut-wall error from resolution in the G1 to G2 change (+6.3%) and in the jet peak. Jobs: G1 `3378486`/`3378491`, G2 `3378487`/`3378492`.
+- Inlet-speed sweep (`input.speed{0.5,2}.g1.*`, Inlet velocity 0.5 and 2 = 0.1 and 0.4 m/s): tests whether the drop scales linearly with U, like the November 5 line, and whether the jets change with speed. Jobs: 0.5 `3378488`/`3378493`, 2 `3378490`/`3378494`.
+
 ## Separator-channel Poiseuille benchmark — 2026-12-07
 
 Verifies the interior separators (no-slip, impermeability and position) against an exact solution. The separators are extended to x=1.5-2.5 (`Separator wall depth : 1.0`) with no sticks (`alpha=1e30`, no mesh skin), so they form three parallel-plate channels of width h. Fully developed flow must give `u(y)=1.5 Ubar (1-(2(y-yc)/h)^2)` and `dp/dx=-12 mu Ubar/h^2`, with `Ubar=Uin Ly/(3h)` and one third of the flow in each channel. At fixed flow rate dp/dx scales as 1/h^3, so a 1% error in wall position gives about a 3% gradient error, and any leakage or slip shows up directly.
