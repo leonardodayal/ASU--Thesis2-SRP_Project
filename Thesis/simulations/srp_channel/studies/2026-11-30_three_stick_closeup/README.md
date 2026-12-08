@@ -170,3 +170,5 @@ Verifies the interior separators (no-slip, impermeability and position) against 
 - Local init (FFT, G1) confirmed the geometry: aligned open width exactly 0.28125 with 12 solid and 0 cut rows; cut open width exactly 0.315 with 6 solid and 6 cut rows.
 
 Submit with `submit_poiseuille.sh`; evaluate each geometry with `python3 -I poiseuille_check.py RUN_G1 RUN_G2 RUN_G3 --plot out.png`, which reports flux shares, dp/dx error, profile errors, leakage in solid cells and observed orders.
+
+Submitted 2026-12-07 from `23ac629`: aligned `3369414`/`3369415`/`3369416`, cut `3369417`/`3369418`/`3369419` (G1/G2/G3).

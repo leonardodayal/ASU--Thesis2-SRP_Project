@@ -1,5 +1,7 @@
 # Project Handoff
 
+- 2026-12-07: Separator-channel Poiseuille benchmark submitted from `23ac629` to answer the advisor's concern about the interior walls (see close-up README): aligned G1/G2/G3 `3369414`/`3369415`/`3369416`, cut (production placement) `3369417`/`3369418`/`3369419`. Evaluate each set with `poiseuille_check.py RUN_G1 RUN_G2 RUN_G3 --plot`. Pass: one third of the flow per channel, dp/dx and profile converging to the analytic values, zero velocity in solid cells.
+
 - 2026-12-07: Submitted G1 permeability sweep from `75eba85` (t*=1, control reuses `3351853`): alpha x10 `3368769`, x100 `3368770`, x1000 `3368771`. Purpose: show how the jets behind the walls depend on stick resistance (baseline drop about 268 dynamic heads). These are hypothetical, more permeable sticks, not calibrated cases.
 
 - 2026-12-07: Tip-jet sensitivity results (G1, t*=0.75-1, all pair checks pass). Net drop: baseline 265.70; Ergun `3358333` 291.43 (+9.7%), tip-row flux 19.4% to 18.9%, jet peak 2.23 to 2.15; seal overlap 0.005 `3358334`/`3358335` 333.16 (+25.4%), tip rows closed, jet peak 1.82, centre wake 0.48 to 0.64. The jets are mainly set by the elliptical cross-section (thin ends pass more flow, which merges behind each wall), and the pressure drop depends strongly on the seal geometry: measure the real seal width and stick cross-section before treating any absolute drop as physical. Fields in ignored `paraview_data/g1_sens_*` and Sol scratch.
