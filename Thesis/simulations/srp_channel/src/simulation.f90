@@ -489,7 +489,9 @@ contains
          integer :: mesh_layer_cells
          real(WP) :: sheet_spacing,stack_center_x,sheet_pressure_offset
          real(WP) :: default_sheet_pressure_offset,nominal_rod_area,max_area_error
-         real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area
+         real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area,rod_nominal
+         real(WP) :: rod_pitch,Ly
+         logical :: staggered_sheets,stagger_sheet
          integer, dimension(:,:), allocatable :: my_partial_cells,partial_cells
          character(len=32) :: porous_geometry,lateral_boundary,rod_cross_section
          real(WP) :: rod_edge_thickness,rod_pinch_exponent
@@ -614,6 +616,24 @@ contains
             &  error stop 'Rod fraction samples per direction must be positive'
             if (rod_span.lt.0.0_WP) error stop 'Rod center span must be nonnegative'
             if (sheet_spacing.lt.0.0_WP) error stop 'Sheet spacing must be nonnegative'
+            ! Staggered stacks shift every even-numbered sheet by half the rod
+            ! pitch in y.  With slip y boundaries and Ly equal to n_rods
+            ! pitches, the shifted pattern tiles the cross-section: a half rod
+            ! is centred on each boundary (mirror symmetry) and the seals sit
+            ! behind the rods of the neighbouring sheets.
+            call param_read('Staggered sheets',staggered_sheets,default=.false.)
+            rod_pitch=0.0_WP
+            if (n_rods.gt.1) rod_pitch=rod_span/real(n_rods-1,WP)
+            if (staggered_sheets) then
+               call param_read('Ly',Ly)
+               if (trim(porous_geometry).ne.'stacked_aligned_rods_z'.or.n_sheets.lt.2) &
+               &  error stop 'Staggered sheets require stacked_aligned_rods_z with at least two sheets'
+               if (trim(lateral_boundary).ne.'slip') &
+               &  error stop 'Staggered sheets require Lateral boundary : slip'
+               if (n_rods.lt.2) error stop 'Staggered sheets require at least two rods'
+               if (abs(Ly-real(n_rods,WP)*rod_pitch).gt.1.0e-9_WP*Ly) &
+               &  error stop 'Staggered sheets require Ly equal to Rod count times the rod pitch'
+            end if
             if (mesh_layer_thickness.gt.0.0_WP) then
                mesh_thickness=mesh_layer_thickness
             else
@@ -643,8 +663,10 @@ contains
             allocate(x_sheet_pressure_up(n_sheets),x_sheet_pressure_down(n_sheets))
             allocate(sheet_pressure_up(n_sheets),sheet_pressure_down(n_sheets),&
             &        sheet_delta_p(n_sheets))
-            allocate(my_rod_area(n_rods,n_sheets),rod_area(n_rods,n_sheets))
-            allocate(my_partial_cells(n_rods,n_sheets),partial_cells(n_rods,n_sheets))
+            ! Rod 0 exists only in staggered sheets (the half rod on the lower
+            ! boundary); there rods 0 and n_rods are the two boundary halves.
+            allocate(my_rod_area(0:n_rods,n_sheets),rod_area(0:n_rods,n_sheets))
+            allocate(my_partial_cells(0:n_rods,n_sheets),partial_cells(0:n_rods,n_sheets))
             my_rod_area=0.0_WP; my_partial_cells=0
             ! Each rod is z-directed.  Its x-y cross-section is an ellipse with
             ! streamwise thickness along x and the historical diameter along y.
@@ -659,8 +681,12 @@ contains
                end if
                x_sheet_pressure_up(m)=sheet_x-sheet_pressure_offset
                x_sheet_pressure_down(m)=sheet_x+sheet_pressure_offset
-               do l=1,n_rods
-                  if (n_rods.eq.1) then
+               stagger_sheet=staggered_sheets.and.mod(m,2).eq.0
+               do l=0,n_rods
+                  if (l.eq.0.and..not.stagger_sheet) cycle
+                  if (stagger_sheet) then
+                     rod_y=-0.5_WP*rod_span+(real(l,WP)-0.5_WP)*rod_pitch
+                  else if (n_rods.eq.1) then
                      rod_y=0.0_WP
                   else
                      rod_y=-0.5_WP*rod_span+real(l-1,WP)*rod_span/real(n_rods-1,WP)
@@ -743,9 +769,9 @@ contains
             ! another.  Keep the total resistive fraction of a cell at most 1;
             ! the bead takes precedence.
             chi_mesh=min(chi_mesh,1.0_WP-chi_p)
-            call MPI_ALLREDUCE(my_rod_area,rod_area,n_rods*n_sheets,&
+            call MPI_ALLREDUCE(my_rod_area,rod_area,(n_rods+1)*n_sheets,&
             &  MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
-            call MPI_ALLREDUCE(my_partial_cells,partial_cells,n_rods*n_sheets,&
+            call MPI_ALLREDUCE(my_partial_cells,partial_cells,(n_rods+1)*n_sheets,&
             &  MPI_INTEGER,MPI_SUM,cfg%comm,ierr)
             if (trim(rod_cross_section).eq.'rectangle') then
                nominal_rod_area=rod_thickness*rod_diameter
@@ -761,7 +787,16 @@ contains
                nominal_rod_area=acos(-1.0_WP)*(0.5_WP*rod_thickness)*&
                &                              (0.5_WP*rod_diameter)
             end if
-            max_area_error=maxval(abs(100.0_WP*(rod_area/nominal_rod_area-1.0_WP)))
+            ! Expected area of each rod inside the domain: boundary halves of
+            ! staggered sheets carry half; rod 0 of other sheets does not exist.
+            allocate(rod_nominal(0:n_rods,n_sheets))
+            rod_nominal=nominal_rod_area; rod_nominal(0,:)=0.0_WP
+            if (staggered_sheets) then
+               rod_nominal(0,2:n_sheets:2)=0.5_WP*nominal_rod_area
+               rod_nominal(n_rods,2:n_sheets:2)=0.5_WP*nominal_rod_area
+            end if
+            max_area_error=maxval(abs(100.0_WP*(rod_area/max(rod_nominal,tiny(1.0_WP))-1.0_WP)),&
+            &                     mask=rod_nominal.gt.0.0_WP)
             write(message,'("Porous mask audit: maximum rod-area error = ",es12.5," percent")') &
             &  max_area_error
             call log(trim(message))
@@ -770,10 +805,11 @@ contains
                &    action='write')
                write(iunit,'(a)') 'sheet,rod,nominal_area,represented_area,error_percent,partial_cells'
                do m=1,n_sheets
-                  do l=1,n_rods
+                  do l=0,n_rods
+                     if (rod_nominal(l,m).le.0.0_WP) cycle
                      write(iunit,'(i0,",",i0,3(",",es24.16),",",i0)') m,l,&
-                     &  nominal_rod_area,rod_area(l,m),&
-                     &  100.0_WP*(rod_area(l,m)/nominal_rod_area-1.0_WP),&
+                     &  rod_nominal(l,m),rod_area(l,m),&
+                     &  100.0_WP*(rod_area(l,m)/rod_nominal(l,m)-1.0_WP),&
                      &  partial_cells(l,m)
                   end do
                end do
@@ -804,7 +840,7 @@ contains
                &  sum(rod_area),porous_area,mesh_thickness
                close(iunit)
             end if
-            deallocate(my_rod_area,rod_area,my_partial_cells,partial_cells)
+            deallocate(my_rod_area,rod_area,rod_nominal,my_partial_cells,partial_cells)
          case default
             error stop 'Unknown porous geometry'
          end select
