@@ -1,4 +1,4 @@
-# Measured geometry (2026-12-07, control): fully packed 5 g packet, 3.81 mm max and 3.175 mm edge thickness (parabolic taper), 10.5 mm stick height, 2 mm seals; thin seal 0.74 mm deep (2 cells), open pockets beside it. Provisional alpha (Nov 5 fit).
+# Measured geometry (2026-12-07, control): fully packed 5 g packet, 3.81 mm max and 3.175 mm edge thickness (parabolic taper), 10.5 mm stick height, 2 mm seals; thin seal 0.74 mm deep (2 cells), open pockets beside it. Porous material off (control).
 Partition : 4 3 5
 nx : 540
 ny : 75
@@ -37,7 +37,7 @@ Flow split plane : 2.9
 Flow split bands : 3
 Pressure iteration : 200
 Pressure tolerance : 1e-10
-Max timestep size : 1e-4
+Max timestep size : 5e-5
 Max cfl number : 0.8
-Max time : 1
+Max time : 0.5
 Write Ensight output : F

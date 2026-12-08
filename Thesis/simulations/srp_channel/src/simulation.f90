@@ -132,6 +132,36 @@ contains
       end function half
    end function tapered_cell_fraction
 
+   ! Fraction of a cell covered by a superellipse |x/a|^p+|y/b|^p<=1 ('pinched'
+   ! stick: full over most of its height, pinching to the seal at |y|=b).
+   pure function superellipse_cell_fraction(xlo,xhi,ylo,yhi,xc,yc,xradius,yradius,&
+   &                                        expo,samples_per_direction) result(fraction)
+      real(WP), intent(in) :: xlo,xhi,ylo,yhi,xc,yc,xradius,yradius,expo
+      integer, intent(in) :: samples_per_direction
+      real(WP) :: fraction,dx_near,dy_near,dx_far,dy_far,xq,yq
+      integer :: ii,jj,n_inside
+      dx_near=max(xlo-xc,0.0_WP,xc-xhi)
+      dy_near=max(ylo-yc,0.0_WP,yc-yhi)
+      dx_far=max(abs(xlo-xc),abs(xhi-xc))
+      dy_far=max(abs(ylo-yc),abs(yhi-yc))
+      if ((dx_far/xradius)**expo+(dy_far/yradius)**expo.le.1.0_WP) then
+         fraction=1.0_WP
+      else if ((dx_near/xradius)**expo+(dy_near/yradius)**expo.ge.1.0_WP) then
+         fraction=0.0_WP
+      else
+         n_inside=0
+         do jj=1,samples_per_direction
+            yq=ylo+(real(jj,WP)-0.5_WP)*(yhi-ylo)/real(samples_per_direction,WP)
+            do ii=1,samples_per_direction
+               xq=xlo+(real(ii,WP)-0.5_WP)*(xhi-xlo)/real(samples_per_direction,WP)
+               if ((abs(xq-xc)/xradius)**expo+(abs(yq-yc)/yradius)**expo.le.1.0_WP) &
+               &  n_inside=n_inside+1
+            end do
+         end do
+         fraction=real(n_inside,WP)/real(samples_per_direction**2,WP)
+      end if
+   end function superellipse_cell_fraction
+
    function left_of_domain(pg,i,j,k) result(isIn)
       use pgrid_class, only: pgrid
       class(pgrid), intent(in) :: pg
@@ -462,7 +492,7 @@ contains
          real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area
          integer, dimension(:,:), allocatable :: my_partial_cells,partial_cells
          character(len=32) :: porous_geometry,lateral_boundary,rod_cross_section
-         real(WP) :: rod_edge_thickness
+         real(WP) :: rod_edge_thickness,rod_pinch_exponent
          character(len=160) :: message
 
          fs=incomp(cfg=cfg,name='SRP open channel')
@@ -555,8 +585,12 @@ contains
             ! the same thickness at every height, for testing tip-flow effects.
             call param_read('Rod cross section',rod_cross_section,default='ellipse')
             if (trim(rod_cross_section).ne.'ellipse'.and.trim(rod_cross_section).ne.'rectangle'.and.&
-            &   trim(rod_cross_section).ne.'tapered') &
-            &  error stop 'Rod cross section must be ellipse, rectangle or tapered'
+            &   trim(rod_cross_section).ne.'tapered'.and.trim(rod_cross_section).ne.'pinched') &
+            &  error stop 'Rod cross section must be ellipse, rectangle, tapered or pinched'
+            ! pinched: superellipse exponent (2 = ellipse; larger = fuller body
+            ! with a shorter pinch to the seal).
+            call param_read('Rod pinch exponent',rod_pinch_exponent,default=2.0_WP)
+            if (rod_pinch_exponent.lt.1.0_WP) error stop 'Rod pinch exponent must be at least 1'
             ! tapered: Rod thickness is the centre (maximum) thickness and Rod
             ! edge thickness the thickness at the flat ends next to the seals.
             call param_read('Rod edge thickness',rod_edge_thickness,default=rod_thickness)
@@ -641,6 +675,10 @@ contains
                            cell_fraction=tapered_cell_fraction(cfg%x(i),cfg%x(i+1),&
                            &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
                            &  0.5_WP*rod_edge_thickness,0.5_WP*rod_diameter,rod_fraction_samples)
+                        else if (trim(rod_cross_section).eq.'pinched') then
+                           cell_fraction=superellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_diameter,rod_pinch_exponent,rod_fraction_samples)
                         else
                            cell_fraction=ellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
                            &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
@@ -660,6 +698,12 @@ contains
                               &  0.5_WP*rod_thickness+mesh_thickness,&
                               &  0.5_WP*rod_edge_thickness+mesh_thickness,&
                               &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
+                           else if (trim(rod_cross_section).eq.'pinched') then
+                              outer_fraction=superellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                              &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
+                              &  0.5_WP*rod_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_diameter+mesh_thickness,rod_pinch_exponent,&
+                              &  rod_fraction_samples)
                            else
                               outer_fraction=ellipse_cell_fraction(&
                               &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
@@ -705,6 +749,10 @@ contains
             &  MPI_INTEGER,MPI_SUM,cfg%comm,ierr)
             if (trim(rod_cross_section).eq.'rectangle') then
                nominal_rod_area=rod_thickness*rod_diameter
+            else if (trim(rod_cross_section).eq.'pinched') then
+               ! Superellipse area 4ab Gamma(1+1/p)^2/Gamma(1+2/p).
+               nominal_rod_area=rod_thickness*rod_diameter*&
+               &  gamma(1.0_WP+1.0_WP/rod_pinch_exponent)**2/gamma(1.0_WP+2.0_WP/rod_pinch_exponent)
             else if (trim(rod_cross_section).eq.'tapered') then
                ! Integral of the parabolic thickness over the stick height.
                nominal_rod_area=rod_diameter*(rod_edge_thickness+&
