@@ -205,7 +205,7 @@ Elliptical sticks with full-depth separators (`3398853`): the jets move rather t
 - For ellipses the taper alone produces the jets, and wall depth hardly matters. For flat sticks the pockets are the only source of the residual streak. This corrects an earlier verbal estimate that the pockets carried about a third of the elliptical jet.
 - Four-panel figure: ignored `paraview_data/renders/g1_four_panel_shape_depth_xy_t1.png`. Added to the study guide as T8/T9.
 
-Aligned G2 active `3378487` runs about 3 times slower than its control (9 steps/min, ETA about 19 h): node `sc052` is shared and overloaded (CPU load 131 of 128). Exclusive-node copy `3399121` submitted; cancel whichever is slower once the copy starts.
+Aligned G2 active `3378487` runs about 3 times slower than its control (9 steps/min, ETA about 19 h): node `sc052` is shared and overloaded (CPU load 131 of 128). Exclusive-node copy `3399121` was submitted, then the aligned G2 pair (`3378487`/`3378492`) and the copy were cancelled at user direction to free the queue for the measured-geometry set. Their question, the cut-wall error, is covered by the Poiseuille benchmark and the aligned G1 pair, and the measured-geometry inputs already place every wall face on a cell face.
 
 **Overnight set (`submit_overnight.sh`, from `506073b`):**
 - Grid-aligned walls (`input.align.g{1,2}.*`; nx=200/400, ny=75/150, other settings as GCI G1/G2): every separator and closure face lies on a cell face. The local G1 init has 0 cut cells. Separates cut-wall error from resolution in the G1 to G2 change (+6.3%) and in the jet peak. Jobs: G1 `3378486`/`3378491`, G2 `3378487`/`3378492`.
