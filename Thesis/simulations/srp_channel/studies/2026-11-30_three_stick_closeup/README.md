@@ -205,6 +205,22 @@ Elliptical sticks with full-depth separators (`3398853`): the jets move rather t
 - For ellipses the taper alone produces the jets, and wall depth hardly matters. For flat sticks the pockets are the only source of the residual streak. This corrects an earlier verbal estimate that the pockets carried about a third of the elliptical jet.
 - Four-panel figure: ignored `paraview_data/renders/g1_four_panel_shape_depth_xy_t1.png`. Added to the study guide as T8/T9.
 
+Full-depth net drops (all pairs pass `check_ellipse_horizon.py --final-time 1`, 0% range):
+- flat sticks: 314.468 (`3398851`/`3398852`), +9.7% over thin walls;
+- elliptical sticks: 308.976 (`3398853`/`3398854`), +16.3% over thin walls.
+
+Deeper walls lengthen the solid blockage, so the drop rises even where the flow pattern is unchanged.
+
+**Inlet-speed sweep result (G1, all pairs pass):**
+
+| U | Net drop | Net drop / U | Pairs |
+|---|---|---|---|
+| 0.5 | 132.617 | 265.23 | `3378488`/`3378493` |
+| 1 | 265.696 | 265.70 | `3351850`/`3351853` |
+| 2 | 532.937 | 266.47 | `3378490`/`3378494` |
+
+The drop is linear in U to within 0.5% over 0.1-0.4 m/s, like the measured lines. Dimensionally the model gives `dp = 64.0 U` Pa (with p_ref = rho U_ref^2 = 0.04816 Pa). The Nov 5 measurement is `139.8 U`, 2.2 times higher: the old alpha came from an assumed 10.5 mm thickness but was applied to a 6 mm stick. The measured-geometry set corrects this.
+
 Aligned G2 active `3378487` runs about 3 times slower than its control (9 steps/min, ETA about 19 h): node `sc052` is shared and overloaded (CPU load 131 of 128). Exclusive-node copy `3399121` was submitted, then the aligned G2 pair (`3378487`/`3378492`) and the copy were cancelled at user direction to free the queue for the measured-geometry set. Their question, the cut-wall error, is covered by the Poiseuille benchmark and the aligned G1 pair, and the measured-geometry inputs already place every wall face on a cell face.
 
 **Overnight set (`submit_overnight.sh`, from `506073b`):**
