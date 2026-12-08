@@ -267,6 +267,23 @@ Jobs: thinseal `3399408`/`3399409`, fullseal `3399410`/`3399411`, pinched (thin 
 
 Y-refined pinched check `3399831` (`input.meas.pinched.ny150.active`, 540x150x75, 120 ranks): two cells across the 0.5 mm pinch. It uses the ny=75 pinched control `3399413`; the control drop is about 3 against a net drop in the hundreds, so the mismatch is under 0.1%.
 
+### Results — 2026-12-08
+
+All four pairs pass `check_ellipse_horizon.py --final-time 0.5` (window t*=0.375-0.5): net drift at or below 6e-6%, mass error ≤ 2e-14, divergence ≤ 1.4e-8. The target is 32.8 Pa at 0.2 m/s, i.e. p* = 681.1.
+
+| Case | Net p* | Pa at 0.2 m/s | vs 32.8 Pa | alpha* to match |
+|---|---|---|---|---|
+| tapered, thin seal (`3399408`/`09`) | 720.32 | 34.7 | +5.8% | 4.07e-8 |
+| tapered, full seal (`3399410`/`11`) | 832.39 | 40.1 | +22.2% | 4.70e-8 |
+| pinched, thin seal (`3399412`/`13`) | 725.64 | 34.9 | +6.5% | 4.10e-8 |
+| pinched, ny=150 (`3399831`/`13`) | 716.45 | 34.5 | +5.2% | 4.05e-8 |
+
+- With the measured geometry and the 1D alpha from the 5 g fit, the CFD lands within 6% of the measurement (thin seal). The shape of the end (tapered vs pinched) moves the drop by under 1%; the seal depth moves it by 16%.
+- Doubling ny changes the pinched drop by -1.3%, so the stick ends are adequately resolved at ny=75 for the pressure drop.
+- The modelled mesh skin (`Mesh linear resistance : 1`) adds only about 2 to p* (0.1 Pa), so the CFD drop is effectively stick-only. The alphas above fold the mesh into the sticks. If the 5 g packet uses the two-layer MT40 mesh (10.4 Pa at 0.2 m/s), the stick target falls to p* = 465 and alpha* to about 6.0e-8 (thin seal), with the mesh modelled separately (about 216 p*). This waits on Ramesh's answer about the mesh.
+- The alpha estimates are a linear rescaling (drop ∝ 1/alpha). Bypass flow makes the true response slightly sub-linear, so they slightly under-correct.
+- These runs wrote only the t=0 Ensight state: their `Ensight output period : 1` was inherited from the G1 template while `Max time` was cut to 0.5. Fixed in `4fa76d8` (period 0.25). The three ny=75 actives were rerun for fields as `3416058` (thinseal), `3416059` (fullseal) and `3416060` (pinched). Their drops should reproduce the table.
+
 Pending exclusive copy `3399121` (aligned G2 active) will build from `5d840e2` instead of `506073b`. The only source change is the new tapered option, so the elliptical path is unchanged.
 
 ## Separator-channel Poiseuille benchmark — 2026-12-07
