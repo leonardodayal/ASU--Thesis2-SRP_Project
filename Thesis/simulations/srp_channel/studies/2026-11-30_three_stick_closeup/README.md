@@ -211,6 +211,12 @@ Full-depth net drops (all pairs pass `check_ellipse_horizon.py --final-time 1`, 
 
 Deeper walls lengthen the solid blockage, so the drop rises even where the flow pattern is unchanged.
 
+**Aligned-wall G1 result (`3378486`/`3378491`, 200x75x48, ellipse geometry):**
+- Net drop 254.344 (passes `check_ellipse_horizon.py --final-time 1`), against 265.696 on the cut-wall G1 (-4.3%) and 282.417 on the cut-wall G2.
+- Peak u behind the wall at x=2.06 is 2.41, against 2.22 (G1) and 2.09 (G2). The near-wall flow share at x=2.1 is 0.61.
+- The change mixes wall alignment with finer y resolution (dy 0.005 vs 0.0078), so it cannot be split. The elliptical-geometry drop and jet peak move by about 5-10% with wall placement and tip resolution.
+- This supports resolving the thin stick ends before the final GCI (y-refined pinched check `3399831`).
+
 **Inlet-speed sweep result (G1, all pairs pass):**
 
 | U | Net drop | Net drop / U | Pairs |
@@ -258,6 +264,8 @@ Resubmitted from `38f6d8f`:
 - new option `Rod cross section : pinched` (superellipse, `Rod pinch exponent` 4.944): 3.81 mm at the centre and 3.175 mm at 0.5 mm from the seal, closing to the seal line, as in the slide sketch. Local init area error is 0.008%. The pinch lies in the outermost cell row at ny=75, so it is only averaged.
 
 Jobs: thinseal `3399408`/`3399409`, fullseal `3399410`/`3399411`, pinched (thin seal) `3399412`/`3399413`. The pair check needs `--final-time 0.5`.
+
+Y-refined pinched check `3399831` (`input.meas.pinched.ny150.active`, 540x150x75, 120 ranks): two cells across the 0.5 mm pinch. It uses the ny=75 pinched control `3399413`; the control drop is about 3 against a net drop in the hundreds, so the mismatch is under 0.1%.
 
 Pending exclusive copy `3399121` (aligned G2 active) will build from `5d840e2` instead of `506073b`. The only source change is the new tapered option, so the elliptical path is unchanged.
 
