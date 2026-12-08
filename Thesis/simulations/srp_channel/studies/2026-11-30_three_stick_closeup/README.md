@@ -159,3 +159,14 @@ Results (t*=0.75-1, G1; all three pass `check_ellipse_horizon.py`, Slurm FAILED 
 Ergun barely changes the tip flow; most of its +9.7% is the inertial term at the operating speed (at 0.2 m/s the refit line is 7% above the Darcy-only line). The seal closes the tip rows and raises the drop by a quarter, but jets of about 1.8 remain, because an elliptical stick still passes more flow near its thin ends and that flow merges behind each wall. The jets are therefore mainly set by the stick cross-section shape, and the pressure drop is sensitive to the seal geometry. Comparison image: ignored `paraview_data/renders/g1_tipjet_sensitivity_xy_t1.png`; fields in ignored `paraview_data/g1_sens_*` (49/48/23 MB) and Sol scratch.
 
 **Permeability sweep:** `input.sens.g1.perm{10,100,1000}.active` (`submit_permeability_sweep.sh`) scale alpha by 10, 100 and 1000 with everything else as the GCI G1 input; submitted 2026-12-07 as `3368769`, `3368770`, `3368771`. Hypothetical cases to show how the jet strength depends on stick resistance.
+
+## Separator-channel Poiseuille benchmark — 2026-12-07
+
+Verifies the interior separators (no-slip, impermeability and position) against an exact solution. The separators are extended to x=1.5-2.5 (`Separator wall depth : 1.0`) with no sticks (`alpha=1e30`, no mesh skin), so they form three parallel-plate channels of width h. Fully developed flow must give `u(y)=1.5 Ubar (1-(2(y-yc)/h)^2)` and `dp/dx=-12 mu Ubar/h^2`, with `Ubar=Uin Ly/(3h)` and one third of the flow in each channel. At fixed flow rate dp/dx scales as 1/h^3, so a 1% error in wall position gives about a 3% gradient error, and any leakage or slip shows up directly.
+
+- `input.pois.aligned.g{1,2,3}`: h=0.09375, walls on cell faces at every grid (no cut cells; expect near-exact agreement).
+- `input.pois.cut.g{1,2,3}`: the production placement (h=0.105, 0.02 dividers, 0.01 closures), which cuts cells and tests the exact-fraction cut-cell treatment.
+- `mu*=0.01` (Re_h≈12.5) so the flow develops within about 0.12 of the channel entrance; gradients are fitted over x=1.8-2.2. The walls do not vary in z, so z uses 4 cells with slip faces (G1/G2/G3 = ny 48/96/192, same as the GCI grids).
+- Local init (FFT, G1) confirmed the geometry: aligned open width exactly 0.28125 with 12 solid and 0 cut rows; cut open width exactly 0.315 with 6 solid and 6 cut rows.
+
+Submit with `submit_poiseuille.sh`; evaluate each geometry with `python3 -I poiseuille_check.py RUN_G1 RUN_G2 RUN_G3 --plot out.png`, which reports flux shares, dp/dx error, profile errors, leakage in solid cells and observed orders.

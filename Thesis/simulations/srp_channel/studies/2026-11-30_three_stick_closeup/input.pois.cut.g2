@@ -1,0 +1,41 @@
+# Poiseuille benchmark (g2, cut): separators extended to x=1.5-2.5 form three parallel-plate channels; production wall placement, walls cut cells (h=0.105). No sticks (alpha=1e30, no mesh skin). Quasi-2D in z.
+Partition : 8 4 1
+nx : 384
+ny : 96
+nz : 4
+Wall padding cells : 0
+Lateral boundary : slip
+X origin : 1
+Lx : 2
+Ly : 0.375
+Lz : 0.03125
+Density : 1
+Dynamic viscosity : 0.01
+Inlet velocity : 1
+Porous permeability : 1e30
+Forchheimer coefficient : 0
+Porous geometry : aligned_rods_z
+Porous slab start : 2
+Porous slab end : 2
+Rod count : 3
+Rod diameter : 0.105
+Rod thickness : 0.060
+Rod fraction samples per direction : 64
+Rod center span : 0.25
+Rod sheet x : 2
+Separator wall thickness : 0.020
+Separator wall depth : 1.0
+Mesh linear resistance : 0
+Mesh quadratic resistance : 0
+Sheet pressure offset : 0.2
+Pressure sample upstream : 1.1
+Pressure sample downstream : 2.9
+Flow split plane : 2
+Flow split bands : 3
+Pressure iteration : 200
+Pressure tolerance : 1e-10
+Max timestep size : 1e-4
+Max cfl number : 0.8
+Max time : 1
+Write Ensight output : T
+Ensight output period : 1
