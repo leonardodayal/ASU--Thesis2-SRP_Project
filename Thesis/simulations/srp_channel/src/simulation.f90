@@ -94,6 +94,44 @@ contains
       &        max(0.0_WP,min(yhi,yc+yhalf)-max(ylo,yc-yhalf))/((xhi-xlo)*(yhi-ylo))
    end function rectangle_cell_fraction
 
+   ! Fraction of a cell covered by a 'tapered' stick: flat ends at |y-yc|=yhalf
+   ! and a parabolic streamwise half-thickness from xhalf_max at the centre to
+   ! xhalf_edge at the ends (pillow-shaped pocket, measured 2026-12-07).
+   pure function tapered_cell_fraction(xlo,xhi,ylo,yhi,xc,yc,xhalf_max,xhalf_edge,yhalf,&
+   &                                   samples_per_direction) result(fraction)
+      real(WP), intent(in) :: xlo,xhi,ylo,yhi,xc,yc,xhalf_max,xhalf_edge,yhalf
+      integer, intent(in) :: samples_per_direction
+      real(WP) :: fraction,dx_near,dy_near,dx_far,dy_far,xq,yq
+      integer :: ii,jj,n_inside
+      dx_near=max(xlo-xc,0.0_WP,xc-xhi)
+      dy_near=max(ylo-yc,0.0_WP,yc-yhi)
+      dx_far=max(abs(xlo-xc),abs(xhi-xc))
+      dy_far=max(abs(ylo-yc),abs(yhi-yc))
+      ! The half-thickness decreases with |y-yc|, so the far corner decides full
+      ! coverage and the near corner decides no coverage.
+      if (dy_far.le.yhalf.and.dx_far.le.half(dy_far)) then
+         fraction=1.0_WP
+      else if (dy_near.ge.yhalf.or.dx_near.ge.half(dy_near)) then
+         fraction=0.0_WP
+      else
+         n_inside=0
+         do jj=1,samples_per_direction
+            yq=ylo+(real(jj,WP)-0.5_WP)*(yhi-ylo)/real(samples_per_direction,WP)
+            if (abs(yq-yc).gt.yhalf) cycle
+            do ii=1,samples_per_direction
+               xq=xlo+(real(ii,WP)-0.5_WP)*(xhi-xlo)/real(samples_per_direction,WP)
+               if (abs(xq-xc).le.half(abs(yq-yc))) n_inside=n_inside+1
+            end do
+         end do
+         fraction=real(n_inside,WP)/real(samples_per_direction**2,WP)
+      end if
+   contains
+      pure real(WP) function half(d)
+         real(WP), intent(in) :: d
+         half=xhalf_edge+(xhalf_max-xhalf_edge)*(1.0_WP-min(d/yhalf,1.0_WP)**2)
+      end function half
+   end function tapered_cell_fraction
+
    function left_of_domain(pg,i,j,k) result(isIn)
       use pgrid_class, only: pgrid
       class(pgrid), intent(in) :: pg
@@ -424,6 +462,7 @@ contains
          real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area
          integer, dimension(:,:), allocatable :: my_partial_cells,partial_cells
          character(len=32) :: porous_geometry,lateral_boundary,rod_cross_section
+         real(WP) :: rod_edge_thickness
          character(len=160) :: message
 
          fs=incomp(cfg=cfg,name='SRP open channel')
@@ -515,8 +554,14 @@ contains
             ! ellipse (default, historical) or rectangle: a flat-ended stick of
             ! the same thickness at every height, for testing tip-flow effects.
             call param_read('Rod cross section',rod_cross_section,default='ellipse')
-            if (trim(rod_cross_section).ne.'ellipse'.and.trim(rod_cross_section).ne.'rectangle') &
-            &  error stop 'Rod cross section must be ellipse or rectangle'
+            if (trim(rod_cross_section).ne.'ellipse'.and.trim(rod_cross_section).ne.'rectangle'.and.&
+            &   trim(rod_cross_section).ne.'tapered') &
+            &  error stop 'Rod cross section must be ellipse, rectangle or tapered'
+            ! tapered: Rod thickness is the centre (maximum) thickness and Rod
+            ! edge thickness the thickness at the flat ends next to the seals.
+            call param_read('Rod edge thickness',rod_edge_thickness,default=rod_thickness)
+            if (rod_edge_thickness.le.0.0_WP.or.rod_edge_thickness.gt.rod_thickness) &
+            &  error stop 'Rod edge thickness must be in (0, Rod thickness]'
             call param_read('Rod center span',rod_span)
             if (trim(porous_geometry).eq.'aligned_rods_z') then
                call param_read('Rod sheet x',stack_center_x)
@@ -592,6 +637,10 @@ contains
                            cell_fraction=rectangle_cell_fraction(cfg%x(i),cfg%x(i+1),&
                            &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
                            &  0.5_WP*rod_diameter)
+                        else if (trim(rod_cross_section).eq.'tapered') then
+                           cell_fraction=tapered_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_edge_thickness,0.5_WP*rod_diameter,rod_fraction_samples)
                         else
                            cell_fraction=ellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
                            &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
@@ -605,6 +654,12 @@ contains
                               &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
                               &  0.5_WP*rod_thickness+mesh_thickness,&
                               &  0.5_WP*rod_diameter+mesh_thickness)
+                           else if (trim(rod_cross_section).eq.'tapered') then
+                              outer_fraction=tapered_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                              &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
+                              &  0.5_WP*rod_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_edge_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
                            else
                               outer_fraction=ellipse_cell_fraction(&
                               &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
@@ -650,6 +705,10 @@ contains
             &  MPI_INTEGER,MPI_SUM,cfg%comm,ierr)
             if (trim(rod_cross_section).eq.'rectangle') then
                nominal_rod_area=rod_thickness*rod_diameter
+            else if (trim(rod_cross_section).eq.'tapered') then
+               ! Integral of the parabolic thickness over the stick height.
+               nominal_rod_area=rod_diameter*(rod_edge_thickness+&
+               &  2.0_WP/3.0_WP*(rod_thickness-rod_edge_thickness))
             else
                nominal_rod_area=acos(-1.0_WP)*(0.5_WP*rod_thickness)*&
                &                              (0.5_WP*rod_diameter)

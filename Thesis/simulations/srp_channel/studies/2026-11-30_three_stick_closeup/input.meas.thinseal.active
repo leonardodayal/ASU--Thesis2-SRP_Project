@@ -1,0 +1,44 @@
+# Measured geometry (2026-12-07, active): fully packed 5 g packet, 3.81 mm max and 3.175 mm edge thickness (parabolic taper), 10.5 mm stick height, 2 mm seals; thin seal 0.74 mm deep (2 cells), open pockets beside it. Provisional alpha (Nov 5 fit).
+Partition : 4 3 5
+nx : 540
+ny : 75
+nz : 75
+Wall padding cells : 0
+Lateral boundary : slip
+X origin : 1
+Lx : 2
+Ly : 0.375
+Lz : 0.375
+Density : 1
+Dynamic viscosity : 7.516611296e-4
+Inlet velocity : 1
+Porous permeability : 1.359157509e-7
+Forchheimer coefficient : 0
+Porous geometry : aligned_rods_z
+Porous slab start : 2
+Porous slab end : 2
+Rod count : 3
+Rod diameter : 0.105
+Rod thickness : 0.0381
+Rod cross section : tapered
+Rod edge thickness : 0.03175
+Rod fraction samples per direction : 64
+Rod center span : 0.25
+Rod sheet x : 2
+Separator wall thickness : 0.020
+Separator wall depth : 0.007407407407407407
+Mesh layer thickness : 0.0078125
+Mesh linear resistance : 1
+Mesh quadratic resistance : 0
+Sheet pressure offset : 0.2
+Pressure sample upstream : 1.1
+Pressure sample downstream : 2.9
+Flow split plane : 2.9
+Flow split bands : 3
+Pressure iteration : 200
+Pressure tolerance : 1e-10
+Max timestep size : 1e-4
+Max cfl number : 0.8
+Max time : 1
+Write Ensight output : T
+Ensight output period : 1
