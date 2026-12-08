@@ -264,6 +264,36 @@ Flat, full-depth walls & 1.20 & 0.48 & 0.30\\
   \item \textbf{Elliptical sticks with full-depth walls:} the jets only move. A wake appears directly behind each wall. Two fast streams form along its sides instead and merge behind it within about 0.15 ($u=1.6$ by $x=2.2$). The near-wall share stays at 0.65. Inside the stick, each row still follows Darcy's law (1.15/1.26/1.50 against 1.10/1.27/1.65 predicted).
 \end{itemize}
 
+\subsubsection*{Close-up: flat sticks with flush full-depth walls}
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\linewidth]{g1_flatfull_flush_xy_t1.png}
+\caption{Flat sticks with flush full-depth separators (\job{3398851}), G1, $t^*=1$, same colour scale as Fig.~\ref{fig:four}. The rounded corners of the black outline are an artefact of drawing the $\chi=0.5$ contour between cell centres on a coarse grid. The streamlines crossing the small separator blocks are interpolation artefacts.}
+\label{fig:flush}
+\end{figure}
+
+\textbf{Is the modelled geometry really flush?} Yes. A row-by-row sum over the cells shows that every grid row carries the full stick depth 0.0471 right up to the wall. The row that straddles the stick end and the wall carries 97\% of it (0.0459) plus 0.0132 of wall, so no row offers a shortcut, and the wall covers the full depth.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccc}
+\toprule
+Row (y) & $u$ inside stick ($x=2.00$) & $x=2.06$ & $x=2.20$\\
+\midrule
+Stick centre & 1.209 & 1.187 & 1.133\\
+Halfway to the wall & 1.212 & 1.149 & 1.070\\
+Last full row before the wall & 1.221 & 1.003 & 0.928\\
+Row shared with the wall & 0.725 & 0.729 & 0.842\\
+Behind the wall & 0 (solid) & 0.475 & 0.786\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Reading the figure.}
+\begin{itemize}
+  \item \textbf{Inside the sticks the flow is uniform:} 1.209 to 1.221 from centre to wall, under 1\% variation. That is what an equal path length through the medium predicts.
+  \item \textbf{The speed is 1.2, not 1.0, because of blockage, not jets.} The walls take 16\% of the cross-section (open fraction 0.84), so mass conservation gives $1/0.84\approx1.19$ through every stick. The light colour across the whole stick is this uniform speed-up.
+  \item \textbf{Behind the walls the air is slower, not faster:} an ordinary wake (0.48 at $x=2.06$, filling in to 0.79 by $x=2.2$) as faster air from the sticks spreads sideways. The fastest flow stays mid-stick. In the elliptical production case the fastest flow (2.2) sat directly behind the walls; that reversal is the signature of the geometry-driven jets.
+\end{itemize}
+
 \textbf{Net drops.} The full-depth pairs give 314.47 (flat) and 308.98 (ellipse), 9.7\% and 16.3\% above their thin-wall counterparts. Deeper walls add solid blockage, so the drop rises even where the flow pattern barely changes.
 
 \begin{takeaway}For elliptical sticks the taper alone produces the jets, and wall depth hardly matters. For flat sticks the pockets beside thin walls are the only source of the residual streak. Geometry fully accounts for the jets; the solver plays no part.\end{takeaway}
