@@ -129,6 +129,12 @@ The GCI calculator refuses the set if the runs' `separator_audit.csv` heights di
 
 Preconditions met on 2026-12-07: G2 `3349306` (0 residual misses, all flow through the sticks at x≈2) and G1 `3350658` (0 misses, junction-row flow 31% to 19%). Submitted from `e1fa38c`: active G1/G2/G3 `3351850`/`3351851`/`3351852`, control `3351853`/`3351854`/`3351855`.
 
+## High-resolution original close-up (Dec 8 advisor request) — prepared 2026-12-08
+
+`input.hires.{active,control}` run the original ellipse geometry of the GCI set (6.0 mm ellipses, 2 mm full walls, single sheet, `alpha*=1.359e-7`) on `768 x 192 x 48`, which is 4x G1 in `x` and `y` with `z` unchanged (`dx=0.0026`, `dy=0.00195`, `dz=0.0078`). This is the G3 grid in the sheet plane at a quarter of its cost: the sticks are `z`-directed and both `z` boundaries are slip, so the flow is nearly uniform in `z`. Horizon and outputs match the GCI set (`t*=1`, 10,000 steps, final fields at `t*=1` for the active run). The 3D G3 pair (`768 x 192 x 192`) was cancelled and never rerun.
+
+Submit on Sol from this directory with `./submit_hires.sh` (128 ranks, 3-day limit). Then check the pair with `check_ellipse_horizon.py --final-time 1` and compare the net drop with G1 265.70 and G2 282.42.
+
 ## Durable data
 
 Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.

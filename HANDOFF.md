@@ -1,5 +1,7 @@
 # Project Handoff
 
+- 2026-12-08: By user decision, the high-resolution run comes first, using the original ellipse setup. `input.hires.{active,control}` (768x192x48, GCI geometry, t*=1) and `submit_hires.sh` are on branch `experiment/closeup-hires-xy4`; not yet submitted. The staggered three-sheet work is paused (no code written).
+
 - 2026-12-08: Advisor direction recorded in `SupportingDocuments/Dec08Meeting.md`. Next: three sheets in series, aligned and staggered (middle sheet shifted half a pitch), at 768x192x48 (4x G1 in x and y), with slip outer walls; then adsorption concentration. Blocked on the sheet spacing and on choosing the sheet geometry (original ellipses with full walls vs measured tapered with a flush full seal). The staggered case needs a per-sheet y-offset in `simulation.f90` and `geometry.f90`.
 
 - 2026-12-08: Measured-geometry field reruns `3416058`-`3416060` completed. They reproduce the drops exactly and wrote fields at t*=0.25 and 0.5. With the measured sticks, a thin 0.74 mm seal still gives separator jets (peak 1.86 tapered, 2.11 pinched; near-wall share 0.41-0.44 against uniform 0.32). A flush full-depth seal gives none (peak 1.21, wake 0.71 behind the wall, share 0.30). The real seal depth and profile therefore decide the jets, which corrects the earlier "near-flat sticks, jets weak" expectation. Advisor deck, x-y contours and y-z cross-sections (x=1.0-2.9) are in `studies/2026-11-30_three_stick_closeup/advisor_meeting_2026-12-08/`; binaries are local only, scripts committed.
