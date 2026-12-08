@@ -135,7 +135,7 @@ pres.addSection({ title: "Cross-sections" });
  ["xsec_overview_flat_flush.png", "Cross-sections, flush walls: flow stays uniform", "Through the sticks the section is one flat colour (1.2×); the walls leave slow blue wakes that fade by x = 2.9."]].forEach(([f, t, cap]) => {
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Cross-sections" });
   s.addText(t, { placeholder: "title" });
-  s.addImage({ path: D + "/cross_sections/" + f, x: 0.6, y: 1.35, w: 12.1, h: 12.1 * 988 / 2210, altText: "y-z cross-sections of streamwise velocity at ten x stations" });
+  s.addImage({ path: D + "/cross_sections/overviews_all_stations/" + f, x: 0.6, y: 1.35, w: 12.1, h: 12.1 * 988 / 2210, altText: "y-z cross-sections of streamwise velocity at ten x stations" });
   txt(s, cap + "  Sticks are straight in z, so each section is a set of horizontal bands. Stations x = 1.0 to 2.9; same colour scale on both slides.", { x: 0.6, y: 6.85, w: 11.6, h: 0.5, fontSize: 13, color: "5B7A99" });
   s.addNotes("Slices across the channel at x = 1.0 (inlet), 1.95, 1.98, 2.0 (stick centre), 2.02, 2.06, 2.1, 2.2, 2.5 and 2.9. Individual side-by-side comparisons for each station are in the cross_sections folder.");
 });
@@ -181,7 +181,7 @@ s.addNotes("Same measured sticks, only the seal changes. With a thin seal the st
  ["xsec_overview_meas_fullseal.png", "Cross-sections, measured sticks with flush seal", "Uniform bands through the sticks; slow wakes behind the walls, no jets."]].forEach(([f, t, cap]) => {
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Measured geometry" });
   s.addText(t, { placeholder: "title" });
-  s.addImage({ path: D + "/cross_sections/" + f, x: 0.6, y: 1.35, w: 12.1, h: 12.1 * 988 / 2210, altText: "y-z cross-sections of streamwise velocity at ten x stations, measured geometry" });
+  s.addImage({ path: D + "/cross_sections/overviews_all_stations/" + f, x: 0.6, y: 1.35, w: 12.1, h: 12.1 * 988 / 2210, altText: "y-z cross-sections of streamwise velocity at ten x stations, measured geometry" });
   txt(s, cap + "  Stations x = 1.0 to 2.9; same colour scale as the G1 cross-sections.", { x: 0.6, y: 6.85, w: 11.6, h: 0.5, fontSize: 13, color: "5B7A99" });
   s.addNotes("Same ten stations as the G1 slides. The side-by-side thin vs flush comparison at each station is in the cross_sections folder (xsec_compare_measured_*).");
 });

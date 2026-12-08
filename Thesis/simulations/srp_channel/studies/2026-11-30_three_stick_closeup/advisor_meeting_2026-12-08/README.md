@@ -9,9 +9,9 @@ Everything for the meeting is in this folder. The slides, PDF and images are kep
   - `g1_flatfull_flush_xy_t1.png`: flat sticks with flush full-depth walls (no jets).
   - `measured_geometry_seal_xy_t05.png`: measured sticks, tapered thin seal, pinched thin seal and flush seal.
 - `cross_sections/`: y-z slices of streamwise velocity at x = 1.0, 1.95, 1.98, 2.0, 2.02, 2.06, 2.1, 2.2, 2.5 and 2.9.
-  - `xsec_overview_<case>.png`: all ten stations for one case (`ellipse_thin`, `flat_flush`, `meas_thinseal`, `meas_pinched`, `meas_fullseal`).
-  - `xsec_compare_g1_x<X>.png`: elliptical thin walls vs flat flush walls at one station.
-  - `xsec_compare_measured_x<X>.png`: measured thin seal vs flush seal at one station.
+  - `overviews_all_stations/xsec_overview_<case>.png`: all ten stations for one case (`ellipse_thin`, `flat_flush`, `meas_thinseal`, `meas_pinched`, `meas_fullseal`).
+  - `old_geometry_ellipse_vs_flush/xsec_compare_g1_x<X>.png`: elliptical thin walls vs flat flush walls at one station (G1, t*=1).
+  - `measured_thin_vs_flush_seal/xsec_compare_measured_x<X>.png`: measured sticks, thin seal vs flush seal at one station (t*=0.5).
 - `scripts/`: render and deck scripts. Run them with the study directory as the first argument. They need the local `paraview_data/` runs. The deck needs `pptxgenjs`.
 
 ## Conclusion shown

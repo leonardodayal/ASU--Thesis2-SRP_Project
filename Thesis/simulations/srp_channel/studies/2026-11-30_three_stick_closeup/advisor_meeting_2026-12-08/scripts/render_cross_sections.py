@@ -33,11 +33,12 @@ for xs in X:
     for ax,(title,key,_) in zip(axes,cases):
         m=panel(ax,key,xs); t=ax.get_title(); ax.set_title(""); ax.set_title(f"{title}\n"+t,fontsize=10,loc="left")
     fig.colorbar(m,ax=axes,label="u / U_in",shrink=0.85)
-    fig.savefig(out/f"xsec_compare_{tag}_x{xs:.2f}.png",dpi=150); plt.close(fig)
+    d=out/{"g1":"old_geometry_ellipse_vs_flush","measured":"measured_thin_vs_flush_seal"}.get(tag,tag); d.mkdir(exist_ok=True)
+    fig.savefig(d/f"xsec_compare_{tag}_x{xs:.2f}.png",dpi=150); plt.close(fig)
 # overview grid per case
 for title,key,_ in cases[:int(sys.argv[6])]:
     fig,axes=plt.subplots(2,5,figsize=(17,7.6),constrained_layout=True)
     for ax,xs in zip(axes.flat,X): m=panel(ax,key,xs)
     fig.colorbar(m,ax=axes,label="u / U_in",shrink=0.8); fig.suptitle(f"{title}: y-z cross-sections of streamwise velocity ({tlabel})",fontsize=13)
-    fig.savefig(out/f"xsec_overview_{key}.png",dpi=130); plt.close(fig)
+    (out/"overviews_all_stations").mkdir(exist_ok=True); fig.savefig(out/"overviews_all_stations"/f"xsec_overview_{key}.png",dpi=130); plt.close(fig)
 print("done")
