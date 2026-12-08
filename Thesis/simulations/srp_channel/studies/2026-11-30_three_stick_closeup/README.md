@@ -179,7 +179,8 @@ Ergun barely changes the tip flow; most of its +9.7% is the inertial term at the
 
 **Flat-end test (setup vs solver):** new optional input `Rod cross section : rectangle` (default `ellipse`) makes each stick a rectangle with exact cell-overlap fractions. `input.sens.g1.flat.{active,control}` use rectangular sticks of the same area (thickness `pi/4*0.060=0.04712`, height 0.105), so the Darcy chord is equal at every height; everything else is the GCI G1 input. If the jets come from the ellipse shape, the flow leaving the sticks should be nearly uniform; if they persist, the solver is suspect. Local G1 init: represented stick area matches the nominal to 1e-13. Submitted 2026-12-07 from `583692c`: active `3378101`, control `3378102` (stuck in MPI start-up on node sc013, cancelled; resubmitted as `3378435` with `--exclude=sc013`).
 
-**Flat-end result (G1 active `3378101`; control `3378435` still running):**
+**Flat-end result (G1 `3378101`/`3378435`):**
+- The pair passes `check_ellipse_horizon.py --final-time 1` with net drop 286.584 (active 289.082, control 2.498), +7.9% over the ellipse (265.696) at equal stick area.
 - The rectangular sticks pass nearly uniform flow (u 1.10 to 1.27 across each stick, against 1.04 to 1.55 for the ellipse).
 - The centre wakes disappear (u 1.00 against 0.48 at x=2.1).
 - The jets behind the walls drop from 2.22 to 1.60 at x=2.06. The flow share within 0.02 of the walls at x=2.1 falls from 0.65 to 0.42 (0.32 uniform).
