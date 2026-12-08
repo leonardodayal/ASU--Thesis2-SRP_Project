@@ -179,6 +179,18 @@ Ergun barely changes the tip flow; most of its +9.7% is the inertial term at the
 
 **Flat-end test (setup vs solver):** new optional input `Rod cross section : rectangle` (default `ellipse`) makes each stick a rectangle with exact cell-overlap fractions. `input.sens.g1.flat.{active,control}` use rectangular sticks of the same area (thickness `pi/4*0.060=0.04712`, height 0.105), so the Darcy chord is equal at every height; everything else is the GCI G1 input. If the jets come from the ellipse shape, the flow leaving the sticks should be nearly uniform; if they persist, the solver is suspect. Local G1 init: represented stick area matches the nominal to 1e-13. Submitted 2026-12-07 from `583692c`: active `3378101`, control `3378102` (stuck in MPI start-up on node sc013, cancelled; resubmitted as `3378435` with `--exclude=sc013`).
 
+**Flat-end result (G1 active `3378101`; control `3378435` still running):**
+- The rectangular sticks pass nearly uniform flow (u 1.10 to 1.27 across each stick, against 1.04 to 1.55 for the ellipse).
+- The centre wakes disappear (u 1.00 against 0.48 at x=2.1).
+- The jets behind the walls drop from 2.22 to 1.60 at x=2.06. The flow share within 0.02 of the walls at x=2.1 falls from 0.65 to 0.42 (0.32 uniform).
+- A residual streak remains: the 0.020-deep separators leave open pockets in front of and behind each wall in the thicker sticks. Flow turns sideways from the upstream pocket into the stick end (v about 0.74), crosses only 0.02 of porous material, and exits into the downstream pocket (v about 0.68). The ellipse case shows the same path, stronger (v 1.13 in, 0.92 out).
+- Conclusion: both jet mechanisms are modelled geometry (the taper and the pocket shortcut); the solver is not the cause. The flat-end G2 run was not submitted.
+- Figure: ignored `paraview_data/renders/g1_ellipse_vs_flat_xy_t1.png`.
+
+**Full-depth separators (`submit_full_depth.sh`, from `7a29b48`):** `Separator wall depth` set equal to the stick thickness, so no pockets remain. Local init confirms a 4-cell-deep wall across the whole stick end.
+- Flat sticks: `3398851`/`3398852`.
+- Elliptical sticks: `3398853`/`3398854`.
+
 **Overnight set (`submit_overnight.sh`, from `506073b`):**
 - Grid-aligned walls (`input.align.g{1,2}.*`; nx=200/400, ny=75/150, other settings as GCI G1/G2): every separator and closure face lies on a cell face. The local G1 init has 0 cut cells. Separates cut-wall error from resolution in the G1 to G2 change (+6.3%) and in the jet peak. Jobs: G1 `3378486`/`3378491`, G2 `3378487`/`3378492`.
 - Inlet-speed sweep (`input.speed{0.5,2}.g1.*`, Inlet velocity 0.5 and 2 = 0.1 and 0.4 m/s): tests whether the drop scales linearly with U, like the November 5 line, and whether the jets change with speed. Jobs: 0.5 `3378488`/`3378493`, 2 `3378490`/`3378494`.
