@@ -1,6 +1,6 @@
 # To-Do List (Leonardo Dayal)
 
-- **Wall verification for advisor:** Poiseuille benchmark jobs `3370664`-`3370669` running (pcg_pfmg; first set cancelled after gmres_pfmg2 stalled) (aligned and cut walls, G1-G3). When done, run `poiseuille_check.py` and prepare three figures: wall geometry overlay, sheet flux accounting, Poiseuille convergence.
+- **Wall verification for advisor (benchmark done):** aligned walls exact to second order; driver bug (frozen wall faces) found and fixed, production unaffected. Remaining limitation: cut-wall placement errs up to about 10% in channel resistance at G1/G2 (staircase snap and VF forcing). Decide whether to align separator faces with grid lines (e.g. ny=75/150/300) for the GCI. Resubmit the G3 GCI pair (cancelled 2026-12-07 on a wrong premise).
 
 - **Tip-jet sensitivity done:** Ergun +9.7% (jets barely change), 0.5 mm seal +25.4% (tip rows closed, jets 2.2 to 1.8). Ask the advisor/experiment for the real seal width, stick cross-section shape, and bead size/porosity; the pressure drop is more sensitive to these than to the grid.
 

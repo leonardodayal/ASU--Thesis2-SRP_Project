@@ -180,3 +180,5 @@ The first submission (`3369414`-`3369419`) was cancelled: with the production so
 `input.solver.g1.pcg_pfmg.{active,control}` repeat the GCI G1 pair (`3351850`/`3351853`, `gmres_pfmg2`) with `Pressure method : pcg_pfmg`. Pass: no residual misses, net drop over t*=0.75-1 equal to 265.696 within solver tolerance, and run time no worse. If it passes, use `pcg_pfmg` for future production runs; the running G2/G3 GCI jobs keep `gmres_pfmg2`.
 
 Submitted 2026-12-07 from `bb8de2e`: active `3371133`, control `3371134`.
+
+First `pcg_pfmg` set (`3370664`-`3370669`) leaked flow through the wall ends (frozen wall faces, fixed in `c620bdc`). Fixed set `3372963`-`3372968`: flux share exactly 1/3 per channel; aligned dp/dx error -1.37%/-0.35%/-0.087% (order 2.00); cut +8.6%/+10.2%/-0.24% (staircase snap at G2, cut-cell forcing at G1). `render_wall_fix_proof.py BEFORE AFTER out.png [XMIN XMAX]` draws the before/after contour, streamlines and flow-per-plane check.
