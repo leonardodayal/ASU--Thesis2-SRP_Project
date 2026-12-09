@@ -77,8 +77,15 @@ Limitation: the probes end almost at once, so the chain's waits are sampled
 over a shorter stretch of time than a real 36 h chain would span. One probe
 is a single sample. Repeat it at different times for a fair answer.
 
-| Probe | Submitted | File |
-|---|---|---|
-| 1 | 2026-12-08 15:51 MST | `$SCRATCH/srp_benchmark/queue_probes/probe_20261208_155148.txt` |
+| Probe | Submitted | File | 36 h job wait | public chain wait (12 pieces) | htc chain wait (12 pieces) |
+|---|---|---|---|---|---|
+| 1 | 2026-12-08 15:51 MST (Tuesday evening) | `$SCRATCH/srp_benchmark/queue_probes/probe_20261208_155148.txt` | 0.09 h | 2.26 h (largest piece 1.28 h) | 0.87 h (largest piece 0.55 h) |
+
+Probe 1 result: on a quiet evening the single 36 h job started first (5 min).
+Splitting added queue time instead of saving it: most pieces started within a
+minute, but a few waited 20–80 min. The chains' last pieces started at 18:19
+(public) and 16:56 (htc), so they sampled only about 2.5 h and 1 h of queue
+history. Chaining still matters for runs longer than the 7-day limit; whether
+it shortens waits when Sol is busy needs a probe at a busy time.
 
 Report: `python3 queue_report.py <probe file>` (on Sol).
