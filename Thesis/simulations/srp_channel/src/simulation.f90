@@ -497,7 +497,8 @@ contains
          real(WP) :: default_sheet_pressure_offset,nominal_rod_area,max_area_error
          real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area,rod_nominal
          real(WP) :: rod_pitch,Ly
-         logical :: staggered_sheets,stagger_sheet
+         logical :: staggered_sheets,stagger_sheet,flat_stack
+         real(WP) :: rod_xc,rod_yc,rod_ax,rod_ay
          integer, dimension(:,:), allocatable :: my_partial_cells,partial_cells
          character(len=32) :: porous_geometry,lateral_boundary,rod_cross_section
          real(WP) :: rod_edge_thickness,rod_pinch_exponent
@@ -584,7 +585,11 @@ contains
                   end do
                end do
             end do
-         case ('aligned_rods_z','stacked_aligned_rods_z')
+         case ('aligned_rods_z','stacked_aligned_rods_z','flat_stacked_rods_z')
+            ! flat_stacked_rods_z: sheets lie parallel to the flow, stacked in y
+            ! (centred on y=0, Sheet spacing apart); each sheet's sticks sit
+            ! along x with Rod diameter along x and Rod thickness along y.
+            flat_stack=trim(porous_geometry).eq.'flat_stacked_rods_z'
             call param_read('Rod count',n_rods)
             call param_read('Rod diameter',rod_diameter)
             call param_read('Rod thickness',rod_thickness,default=rod_diameter)
@@ -595,6 +600,9 @@ contains
             if (trim(rod_cross_section).ne.'ellipse'.and.trim(rod_cross_section).ne.'rectangle'.and.&
             &   trim(rod_cross_section).ne.'tapered'.and.trim(rod_cross_section).ne.'pinched') &
             &  error stop 'Rod cross section must be ellipse, rectangle, tapered or pinched'
+            if (flat_stack.and.trim(rod_cross_section).ne.'ellipse'.and.&
+            &   trim(rod_cross_section).ne.'rectangle') &
+            &  error stop 'Flat stacked rods support ellipse or rectangle cross sections only'
             ! pinched: superellipse exponent (2 = ellipse; larger = fuller body
             ! with a shorter pinch to the seal).
             call param_read('Rod pinch exponent',rod_pinch_exponent,default=2.0_WP)
@@ -630,7 +638,14 @@ contains
             call param_read('Staggered sheets',staggered_sheets,default=.false.)
             rod_pitch=0.0_WP
             if (n_rods.gt.1) rod_pitch=rod_span/real(n_rods-1,WP)
-            if (staggered_sheets) then
+            if (flat_stack) then
+               ! Even sheets of a staggered flat stack shift half a pitch in x.
+               call param_read('Ly',Ly)
+               if (staggered_sheets.and.(n_sheets.lt.2.or.n_rods.lt.2)) &
+               &  error stop 'Staggered flat sheets require at least two sheets and two rods'
+               if (0.5_WP*real(n_sheets-1,WP)*sheet_spacing+0.5_WP*rod_thickness.gt.0.5_WP*Ly) &
+               &  error stop 'Flat stack extends beyond the channel in y'
+            else if (staggered_sheets) then
                call param_read('Ly',Ly)
                if (trim(porous_geometry).ne.'stacked_aligned_rods_z'.or.n_sheets.lt.2) &
                &  error stop 'Staggered sheets require stacked_aligned_rods_z with at least two sheets'
@@ -665,10 +680,14 @@ contains
             &  error stop 'Sheet pressure offset must be positive'
             if (n_sheets.gt.1.and.2.0_WP*sheet_pressure_offset.gt.sheet_spacing) &
             &  error stop 'Sheet pressure sample regions must not overlap'
-            n_pressure_sheets=n_sheets
-            allocate(x_sheet_pressure_up(n_sheets),x_sheet_pressure_down(n_sheets))
-            allocate(sheet_pressure_up(n_sheets),sheet_pressure_down(n_sheets),&
-            &        sheet_delta_p(n_sheets))
+            ! Flat sheets share one x range, so per-sheet x planes do not
+            ! separate them; the upstream/downstream samples give the drop.
+            if (.not.flat_stack) then
+               n_pressure_sheets=n_sheets
+               allocate(x_sheet_pressure_up(n_sheets),x_sheet_pressure_down(n_sheets))
+               allocate(sheet_pressure_up(n_sheets),sheet_pressure_down(n_sheets),&
+               &        sheet_delta_p(n_sheets))
+            end if
             ! Rod 0 exists only in staggered sheets (the half rod on the lower
             ! boundary); there rods 0 and n_rods are the two boundary halves.
             allocate(my_rod_area(0:n_rods,n_sheets),rod_area(0:n_rods,n_sheets))
@@ -685,24 +704,37 @@ contains
                   sheet_x=stack_center_x+(real(m-1,WP)-&
                   &       0.5_WP*real(n_sheets-1,WP))*sheet_spacing
                end if
-               x_sheet_pressure_up(m)=sheet_x-sheet_pressure_offset
-               x_sheet_pressure_down(m)=sheet_x+sheet_pressure_offset
+               if (.not.flat_stack) then
+                  x_sheet_pressure_up(m)=sheet_x-sheet_pressure_offset
+                  x_sheet_pressure_down(m)=sheet_x+sheet_pressure_offset
+               end if
                stagger_sheet=staggered_sheets.and.mod(m,2).eq.0
                do l=0,n_rods
-                  if (l.eq.0.and..not.stagger_sheet) cycle
-                  if (stagger_sheet) then
+                  if (l.eq.0.and.(flat_stack.or..not.stagger_sheet)) cycle
+                  if (flat_stack) then
+                     rod_y=0.0_WP
+                  else if (stagger_sheet) then
                      rod_y=-0.5_WP*rod_span+(real(l,WP)-0.5_WP)*rod_pitch
                   else if (n_rods.eq.1) then
                      rod_y=0.0_WP
                   else
                      rod_y=-0.5_WP*rod_span+real(l-1,WP)*rod_span/real(n_rods-1,WP)
                   end if
+                  ! Ellipse/rectangle centre and semi-axes (x, y).
+                  if (flat_stack) then
+                     rod_xc=stack_center_x-0.5_WP*rod_span+real(l-1,WP)*rod_pitch
+                     if (stagger_sheet) rod_xc=rod_xc+0.5_WP*rod_pitch
+                     rod_yc=(real(m-1,WP)-0.5_WP*real(n_sheets-1,WP))*sheet_spacing
+                     rod_ax=0.5_WP*rod_diameter; rod_ay=0.5_WP*rod_thickness
+                  else
+                     rod_xc=sheet_x; rod_yc=rod_y
+                     rod_ax=0.5_WP*rod_thickness; rod_ay=0.5_WP*rod_diameter
+                  end if
                   do j=cfg%jmino_,cfg%jmaxo_
                      do i=cfg%imino_,cfg%imaxo_
                         if (trim(rod_cross_section).eq.'rectangle') then
                            cell_fraction=rectangle_cell_fraction(cfg%x(i),cfg%x(i+1),&
-                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
-                           &  0.5_WP*rod_diameter)
+                           &  cfg%y(j),cfg%y(j+1),rod_xc,rod_yc,rod_ax,rod_ay)
                         else if (trim(rod_cross_section).eq.'tapered') then
                            cell_fraction=tapered_cell_fraction(cfg%x(i),cfg%x(i+1),&
                            &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
@@ -713,17 +745,16 @@ contains
                            &  0.5_WP*rod_diameter,rod_pinch_exponent,rod_fraction_samples)
                         else
                            cell_fraction=ellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
-                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
-                           &  0.5_WP*rod_diameter,rod_fraction_samples)
+                           &  cfg%y(j),cfg%y(j+1),rod_xc,rod_yc,rod_ax,rod_ay,&
+                           &  rod_fraction_samples)
                         end if
                         inner_fraction=cell_fraction
                         outer_fraction=inner_fraction
                         if (mesh_thickness.gt.0.0_WP) then
                            if (trim(rod_cross_section).eq.'rectangle') then
                               outer_fraction=rectangle_cell_fraction(cfg%x(i),cfg%x(i+1),&
-                              &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
-                              &  0.5_WP*rod_thickness+mesh_thickness,&
-                              &  0.5_WP*rod_diameter+mesh_thickness)
+                              &  cfg%y(j),cfg%y(j+1),rod_xc,rod_yc,&
+                              &  rod_ax+mesh_thickness,rod_ay+mesh_thickness)
                            else if (trim(rod_cross_section).eq.'tapered') then
                               outer_fraction=tapered_cell_fraction(cfg%x(i),cfg%x(i+1),&
                               &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
@@ -738,9 +769,8 @@ contains
                               &  rod_fraction_samples)
                            else
                               outer_fraction=ellipse_cell_fraction(&
-                              &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
-                              &  0.5_WP*rod_thickness+mesh_thickness,&
-                              &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
+                              &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),rod_xc,rod_yc,&
+                              &  rod_ax+mesh_thickness,rod_ay+mesh_thickness,rod_fraction_samples)
                            end if
                         end if
                         if (i.ge.cfg%imin_.and.i.le.cfg%imax_.and.&
@@ -797,7 +827,7 @@ contains
             ! staggered sheets carry half; rod 0 of other sheets does not exist.
             allocate(rod_nominal(0:n_rods,n_sheets))
             rod_nominal=nominal_rod_area; rod_nominal(0,:)=0.0_WP
-            if (staggered_sheets) then
+            if (staggered_sheets.and..not.flat_stack) then
                rod_nominal(0,2:n_sheets:2)=0.5_WP*nominal_rod_area
                rod_nominal(n_rods,2:n_sheets:2)=0.5_WP*nominal_rod_area
             end if

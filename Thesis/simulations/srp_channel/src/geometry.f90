@@ -30,7 +30,8 @@ contains
       real(WP) :: separator_thickness,separator_depth,separator_y,divider_gib,seal_overlap
       real(WP) :: divider_ylo,divider_yhi,divider_height,requested_height
       character(len=32) :: porous_geometry,lateral_boundary
-      logical :: y_periodic,z_periodic,staggered_sheets,stagger_sheet
+      logical :: y_periodic,z_periodic,staggered_sheets,stagger_sheet,flat_stack
+      real(WP) :: sheet_y
       real(WP), dimension(:), allocatable :: x,y,z
       real(WP), dimension(:,:), allocatable :: wall_area
       real(WP) :: vf_floor
@@ -120,7 +121,8 @@ contains
          if (separator_thickness.gt.0.0_WP) then
             call param_read('Porous geometry',porous_geometry,default='slab')
             if (trim(porous_geometry).ne.'aligned_rods_z'.and.&
-            &   trim(porous_geometry).ne.'stacked_aligned_rods_z') &
+            &   trim(porous_geometry).ne.'stacked_aligned_rods_z'.and.&
+            &   trim(porous_geometry).ne.'flat_stacked_rods_z') &
             &  error stop 'Separator walls require an aligned-rod geometry'
             call param_read('Rod count',n_rods)
             call param_read('Rod diameter',rod_diameter)
@@ -151,6 +153,9 @@ contains
             ! rod pitch; simulation.f90 validates the layout.  Their seals then
             ! tile the cross-section at the unshifted rod centres.
             call param_read('Staggered sheets',staggered_sheets,default=.false.)
+            ! Flat stack: sheets lie parallel to the flow, stacked in y and
+            ! centred on y=0; each sheet's sticks and seals alternate along x.
+            flat_stack=trim(porous_geometry).eq.'flat_stacked_rods_z'
             ! Fraction of each x-y cell covered by separators, accumulated
             ! exactly from the (axis-aligned, z-invariant) rectangles.
             allocate(wall_area(cfg%imino_:cfg%imaxo_,cfg%jmino_:cfg%jmaxo_)); wall_area=0.0_WP
@@ -162,6 +167,10 @@ contains
                sheet_x=stack_center_x+(real(m-1,WP)-&
                &       0.5_WP*real(n_sheets-1,WP))*sheet_spacing
                stagger_sheet=staggered_sheets.and.mod(m,2).eq.0
+               if (flat_stack) then
+                  call add_flat_seals(m)
+                  cycle
+               end if
                do l=0,n_rods
                   if (stagger_sheet) then
                      separator_y=-0.5_WP*rod_span+real(l,WP)*rod_span/real(n_rods-1,WP)
@@ -256,6 +265,47 @@ contains
             where (cfg%Gib.gt.0.0_WP) cfg%VF=0.0_WP
          end if
       end block create_rectangular_walls
+
+   contains
+
+      !> Seals of flat sheet m: the n_rods-1 seals between neighbouring sticks,
+      !> Separator wall thickness long in x and Separator wall depth thick in
+      !> y, at the sheet's height.  Even sheets of a staggered stack are
+      !> shifted half a rod pitch downstream.
+      subroutine add_flat_seals(m)
+         integer, intent(in) :: m
+         integer :: l,i,j,k
+         real(WP) :: pitch,shift,seal_x,hx,hy,seal_gib
+         pitch=0.0_WP
+         if (n_rods.gt.1) pitch=rod_span/real(n_rods-1,WP)
+         shift=0.0_WP
+         if (stagger_sheet) shift=0.5_WP*pitch
+         sheet_y=(real(m-1,WP)-0.5_WP*real(n_sheets-1,WP))*sheet_spacing
+         ! As above, keep at least one cell centre inside each seal.
+         hx=max(0.5_WP*separator_thickness+seal_overlap,0.55_WP*minval(cfg%dx(cfg%imin_:cfg%imax_)))
+         hy=max(0.5_WP*separator_depth,0.55_WP*minval(cfg%dy(cfg%jmin_:cfg%jmax_)))
+         do l=1,n_rods-1
+            seal_x=stack_center_x-0.5_WP*rod_span+(real(l,WP)-0.5_WP)*pitch+shift
+            if (cfg%amRoot) write(iunit,'(i0,",",i0,4(",",es24.16))') m,l,&
+            &  sheet_y,separator_thickness+2.0_WP*seal_overlap,2.0_WP*hx,2.0_WP*hy
+            do j=cfg%jmino_,cfg%jmaxo_
+               do i=cfg%imino_,cfg%imaxo_
+                  wall_area(i,j)=wall_area(i,j)+&
+                  &  max(0.0_WP,min(cfg%x(i+1),seal_x+hx)-max(cfg%x(i),seal_x-hx))*&
+                  &  max(0.0_WP,min(cfg%y(j+1),sheet_y+hy)-max(cfg%y(j),sheet_y-hy))/&
+                  &  (cfg%dx(i)*cfg%dy(j))
+               end do
+            end do
+            do k=cfg%kmino_,cfg%kmaxo_
+               do j=cfg%jmino_,cfg%jmaxo_
+                  do i=cfg%imino_,cfg%imaxo_
+                     seal_gib=min(hx-abs(cfg%xm(i)-seal_x),hy-abs(cfg%ym(j)-sheet_y))
+                     cfg%Gib(i,j,k)=max(cfg%Gib(i,j,k),seal_gib)
+                  end do
+               end do
+            end do
+         end do
+      end subroutine add_flat_seals
 
    end subroutine geometry_init
 

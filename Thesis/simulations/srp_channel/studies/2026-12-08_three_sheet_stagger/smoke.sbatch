@@ -10,7 +10,7 @@
 #SBATCH --time=02:00:00
 #SBATCH --export=NONE
 # Build the given checkout with HYPRE and run each smoke input in this folder.
-# Usage: sbatch smoke.sbatch /path/to/repo-checkout
+# Usage: sbatch smoke.sbatch /path/to/repo-checkout [input names, default: staggered aligned regress_g1]
 set -euo pipefail
 repo="${1:?usage: sbatch smoke.sbatch /path/to/repo}"
 module purge
@@ -24,7 +24,7 @@ cd "$repo/Thesis/simulations/srp_channel"
 make clean USE_FFTW=FALSE USE_HYPRE=TRUE PRESSURE_SOLVER=HYPRE
 make -j4 USE_FFTW=FALSE USE_HYPRE=TRUE PRESSURE_SOLVER=HYPRE
 exe="$PWD/nga.dp.gnu.opt.mpi.exe"
-for name in staggered aligned regress_g1; do
+for name in ${2:-staggered aligned regress_g1}; do
   run="$SCRATCH/srp_benchmark/three_sheet_smoke_${name}_${SLURM_JOB_ID}"
   mkdir -p "$run"; cp "$study/input.smoke.$name" "$run/input"; cd "$run"
   n="$(awk -F: '/^Partition[[:space:]]*:/ {split($2,p," "); print p[1]*p[2]*p[3]}' input)"
