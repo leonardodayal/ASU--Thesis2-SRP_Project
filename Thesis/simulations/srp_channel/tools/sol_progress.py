@@ -56,6 +56,7 @@ for j in %s; do
   d=$(ls -d $scratch/*_$j 2>/dev/null | grep -v _build_ | head -1)
   [ -f "$d/monitor/flow_balance" ] && awk -v j=$j 'NR>2 && ($1%%100==0) {print "@h", j, $1, $2, $11}' "$d/monitor/flow_balance"
 done
+true  # a job without a run folder yet (still pending) is not an error
 '''
 
 
