@@ -1,0 +1,385 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx,booktabs,amsmath,xcolor,enumitem,hyperref,float,tabularx}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black}
+\graphicspath{{../paraview_data/renders/}}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcommand{\job}[1]{\texttt{#1}}
+\newenvironment{takeaway}{\par\smallskip\noindent\colorbox{blue!7}\bgroup\begin{minipage}{\dimexpr\linewidth-2\fboxsep}\textbf{Takeaway.} }{\end{minipage}\egroup\par\smallskip}
+
+\title{Study Guide: Separator Jets in the Three-Stick Close-Up\\[2pt]\large Tests performed, what they show, and open questions}
+\author{SRP thesis, srp\_channel driver (NGA2)}
+\date{Evidence as of 2026-12-07}
+
+\begin{document}
+\maketitle
+
+\section*{Bottom line}
+The G1 and G2 production fields show streams of $u\approx 2.1$--$2.2\,U_{in}$ directly behind each separator wall and slow wakes ($u\approx 0.5$) behind each stick centre.
+
+\begin{itemize}
+  \item \textbf{What the tests show.} The solver conserves mass exactly, walls are impermeable, the walls reproduce analytic channel flow, and the flow through the sticks obeys Darcy's law row by row.
+  \item \textbf{Where the jets come from.} They follow from the \emph{setup}: uniform-permeability elliptical sticks that are nearly impermeable and touch each separator at a single point.
+  \item \textbf{How sure we are.} Confidence that the cause is the setup is high. Confidence in the jets' \emph{magnitude} is moderate: they are not grid-converged (peak 2.22 on G1, 2.09 on G2).
+  \item \textbf{Shape and wall-depth tests (T8, T9).} With flat-ended sticks of equal area the jets drop from 2.2 to 1.6. Making the walls as deep as the flat sticks removes them entirely. For elliptical sticks, deeper walls only move the jets beside the walls. The jets are therefore set by the modelled geometry: mainly the stick taper, plus the pockets beside thin walls.
+  \item \textbf{What remains.} The deciding inputs are physical: the real stick cross-section and end profile, the seal width and depth, and a permeability calibrated with the final geometry. The first measurement of the fully packed packet (3.81\,mm thick, about 3.18\,mm near the seals) suggests near-flat sticks, which would make the real jets weak.
+\end{itemize}
+
+\tableofcontents
+\newpage
+
+\section{Setup recap}
+\begin{itemize}
+  \item \textbf{Domain.} Channel $x\in[1,3]$, $L_y=L_z=0.375$, nondimensionalised with $L_{ref}=0.1$\,m and $U_{ref}=0.2$\,m/s. $\mu^*=7.52\times10^{-4}$, so $Re=U L/\nu\approx1330$. The lateral boundaries are slip.
+  \item \textbf{Sticks.} Three z-aligned porous sticks at $x=2$. Each has an elliptical cross-section: height (y) 0.105 = 10.5\,mm and thickness (x) 0.060 = 6\,mm. The centre pitch is 0.125.
+  \item \textbf{Porous model.} Darcy with $\alpha^*=1.359\times10^{-7}$ (fitted to the November~5 pressure line) and Forchheimer $C_2=0$. A thin mesh skin (linear resistance) surrounds each stick.
+  \item \textbf{Separators.} Solid walls of thickness 0.020 (y) and depth 0.020 (x) between sticks, with closures to the channel walls. Each ellipse tip touches its wall at a single point.
+  \item \textbf{Grids.} G1/G2/G3 = $192\times48\times48$, $384\times96\times96$, $768\times192\times192$. On G1, $\Delta y=0.0078$, so a wall spans about 2.6 cells.
+  \item \textbf{Solvers.} Pressure is solved with HYPRE: \texttt{pcg\_pfmg} is now the default, and \texttt{gmres\_pfmg2} was used for the G1/G2 GCI runs.
+  \item \textbf{Run length.} Horizon $t^*=1$ (10{,}000 steps), with the gated quantity averaged over $t^*=0.75$--1.
+\end{itemize}
+
+\section{The physics in one page}
+\subsection*{Darcy flow through a stick of varying thickness}
+The sticks dominate the resistance. The pressure upstream of the sheet is therefore essentially the same at every height (about 268 dynamic heads on G1). Darcy's law applied to each horizontal row gives
+\[
+  u(y) \;\approx\; \frac{\alpha\,\Delta p}{\mu\, c(y)}, \qquad
+  c(y) = T\sqrt{1-\left(\tfrac{2(y-y_c)}{D}\right)^2},
+\]
+where $c(y)$ is the stick thickness (chord) along x at height $y$, $T$ is the thickness and $D$ the height. An ellipse's chord goes to zero at its ends, so the local velocity grows there. The $1/\sqrt{\cdot}$ singularity is integrable, so the total flow stays finite.
+
+With uniform $\Delta p$, the fraction of stick flow passing through the outer part $|s|>s_0$ (where $s=2(y-y_c)/D$) is
+\[
+  f(s_0)=\frac{\pi/2-\arcsin s_0}{\pi/2}.
+\]
+For the outer 10\% of the height, $f(0.9)=28.7\%$, against 10\% for a rectangle.
+
+\subsection*{Why the jets form behind the walls and persist}
+The fast flow leaving the thin ends of two neighbouring sticks merges directly behind the wall between them. A viscous shear layer spreads only $\delta\sim\sqrt{\nu x/U}\approx\sqrt{7.5\times10^{-4}\cdot0.5/1.5}\approx0.016$ over $\Delta x=0.5$. That is smaller than the jet width, so the jets survive far downstream at this Reynolds number.
+
+\begin{takeaway}
+Fast flow at the stick ends is what Darcy's law \emph{predicts} for an elliptical, uniform-permeability stick under a uniform pressure drop. It does not by itself indicate a solver error.
+\end{takeaway}
+
+\section{Tests performed}
+
+\subsection{T1. Wall-face bug, fix and production impact}
+\textbf{Question.} Does flow leak through the solid separators?
+
+\textbf{Finding.} NGA2 never updates wall-masked velocity faces. The initial condition set those faces to $0.5\,U_{in}$, so in long walls they stayed frozen and carried flow (12.5\% / 6.25\% leakage in the long-wall benchmark).
+
+\textbf{Fix (\job{c620bdc}).} Masked faces now start at zero and are reset to zero every step.
+
+\textbf{Production check.} The fixed G1 pair \job{3373198}/\job{3373199} gives a net drop of 265.69617, identical to the original pair \job{3351850}/\job{3351853} (265.696). Flow through every x-plane equals the inlet flow to $10^{-8}$, both before and after the fix (Fig.~\ref{fig:fix}). The production walls are too short for the frozen faces to matter.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.82\linewidth]{wall_fix_proof_production_g1.png}
+\caption{Production G1 before (\job{3351850}) and after (\job{3373198}) the wall-face fix: identical fields and jets. The bottom panel shows flow per x-plane divided by inlet flow, which is 1 to within $10^{-8}$.}
+\label{fig:fix}
+\end{figure}
+
+\begin{takeaway}The jets are not caused by flow leaking through the walls.\end{takeaway}
+
+\subsection{T2. Separator-channel Poiseuille benchmark}
+\textbf{Question.} Are the interior walls correctly no-slip, impermeable and in the right place?
+
+\textbf{Method.} The walls are extended to $x=1.5$--2.5 with no sticks, which makes three parallel-plate channels. The exact solution is
+\[
+  u=1.5\bar U\left(1-(2y/h)^2\right),\qquad dp/dx=-12\mu\bar U/h^2 .
+\]
+At a fixed flow rate $dp/dx\propto 1/h^3$, so a 1\% wall-position error gives about a 3\% gradient error. Fixed set: \job{3372963}--\job{3372968} (\texttt{pcg\_pfmg}).
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccc}
+\toprule
+Case & G1 & G2 & G3 \\
+\midrule
+Aligned walls (on cell faces): $dp/dx$ error & $-1.37\%$ & $-0.35\%$ & $-0.087\%$ \\
+Aligned walls: profile $L_2$ error & $4.6\times10^{-3}$ & $1.2\times10^{-3}$ & $3.0\times10^{-4}$ \\
+Cut walls (production placement): $dp/dx$ error & $+8.6\%$ & $+10.2\%$ & $-0.24\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Other results.} Every channel carries exactly 1/3 of the flow, the velocity in solid cells is zero, and the mass error is $2\times10^{-13}$. The aligned case converges at order $p=2.00$.
+
+\textbf{Cut-wall errors.} The cut-wall errors are not monotone:
+\begin{itemize}
+  \item On G2 the HYPRE staircase snaps the wall face by 0.44 cell, which predicts $+10.5\%$.
+  \item On G1 the error reflects the approximate VF-scaled cut-cell forcing.
+\end{itemize}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.48\linewidth]{poiseuille_aligned.png}\hfill
+\includegraphics[width=0.48\linewidth]{poiseuille_cut.png}
+\caption{Poiseuille benchmark: walls aligned with the grid (left) and cut by it (right).}
+\end{figure}
+
+\begin{takeaway}The wall implementation is correct and second-order accurate. Wall placement in cut cells costs up to about 10\% in channel resistance on G1/G2. That is a discretization error, removable by aligning walls with grid lines or by refining.\end{takeaway}
+
+\subsection{T3. Pressure-solver independence}
+\textbf{Method.} G1 pair repeated with \texttt{pcg\_pfmg} (\job{3371133}/\job{3371134}) instead of \texttt{gmres\_pfmg2}.
+
+\textbf{Result.} The net drop is identical to six digits. Residual misses fell to 0 (against 45/2026), iterations to about 18 per solve (against 66--99), and run time to 29 min (against 76 min).
+
+\begin{takeaway}The solution does not depend on the linear solver, so the jets are not a pressure-solver artifact.\end{takeaway}
+
+\subsection{T4. Row-by-row Darcy check}
+\textbf{Method.} For each cell row through a stick, compare the simulated velocity at $x=2$ with Darcy's prediction $u=\alpha\Delta p/(\mu c)$. Here $c$ is the represented chord and $\Delta p$ is the simulated drop between $x=1.94$ and 2.06. Data: G2 \job{3351851}, z-averaged.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{ccccc}
+\toprule
+$y$ & true chord & simulated $u$ & Darcy $u$ & ratio \\
+\midrule
+0.025 (near centre) & 0.053 & 1.09 & 0.98 & 1.11\\
+0.033 & 0.047 & 1.26 & 1.11 & 1.13\\
+0.041 & 0.038 & 1.56 & 1.38 & 1.13\\
+0.045 & 0.031 & 1.78 & 1.66 & 1.07\\
+0.049 (beside wall) & 0.022 & 2.03 & 2.37 & 0.86\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Result.} Every fully resolved row agrees to within about 15\%, which is consistent with the pressure-sampling window also including the mesh skin.
+
+\textbf{G1 tip row.} On G1 the tip row is a cut cell (VF 0.73) and carries only 1.56, against a Darcy estimate of 3.7. G1 does not resolve the thin end.
+
+\begin{takeaway}The solver distributes flow through the sticks exactly as the porous model prescribes. The jets are what the model says should happen.\end{takeaway}
+
+\subsection{T5. Physical sensitivity: Ergun inertia and finite seal}
+\textbf{Runs.}
+\begin{itemize}
+  \item \textbf{Ergun} (\job{3358333}): Ergun inertia with $\varepsilon=0.4$ and $d=1.07$\,mm, giving $C_2^*=3064$; $\alpha$ refit to the November~5 line.
+  \item \textbf{Seal} (\job{3358334}/\job{3358335}): a 0.5\,mm seal overlap, so each stick meets its wall over a finite chord rather than at a point.
+\end{itemize}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccccc}
+\toprule
+Run & Net drop & Change & Tip-row flux & Jet peak & Centre wake ($x=2.1$)\\
+\midrule
+Baseline & 265.70 & -- & 19.4\% & 2.23 & 0.48\\
+Ergun & 291.43 & $+9.7\%$ & 18.9\% & 2.15 & 0.52\\
+Seal 0.5\,mm & 333.16 & $+25.4\%$ & 0\% & 1.82 & 0.64\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\linewidth]{g1_tipjet_sensitivity_xy_t1.png}
+\caption{G1 tip-jet sensitivity: baseline, Ergun and 0.5\,mm seal.}
+\end{figure}
+
+\begin{takeaway}Ergun barely changes the jets. A seal reduces them and raises the pressure drop by a quarter. The jets are set mainly by the stick shape and the stick--wall contact, and the pressure drop is sensitive to the seal geometry.\end{takeaway}
+
+\subsection{T6. Permeability sweep}
+\textbf{Method.} $\alpha$ scaled by 10, 100 and 1000 (\job{3368769}--\job{3368771}); everything else is as the GCI G1 input.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lcccc}
+\toprule
+Permeability & Net drop & $u$ behind wall ($x=2.1$) & $u$ behind centre & Peak downstream\\
+\midrule
+$\times1$ (current) & 265.4 & \textbf{2.18} & 0.48 & 2.23\\
+$\times10$ & 31.7 & 1.47 & 0.69 & 1.47\\
+$\times100$ & 3.39 & 0.99 & 0.93 & 1.12\\
+$\times1000$ & 0.34 & 0.76 (wake) & 1.10 & 1.30$^\dagger$\\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize $^\dagger$ At $\times1000$ the peak is ordinary acceleration around the walls, which now act as plain obstacles.}
+\end{table}
+
+\begin{takeaway}The jets track stick resistance exactly as the physics predicts. When the sticks are nearly impermeable, flow seeks the thinnest path; when they are permeable, the walls become ordinary obstacles with wakes.\end{takeaway}
+
+\subsection{T7. Grid dependence (G1 vs G2)}
+\textbf{Data.} G1 \job{3373198} and G2 \job{3351851}, z-averaged at $t^*=1$.
+
+\textbf{Net drop.} The G2 GCI pair passes the horizon check with a net drop of 282.417, against 265.696 on G1 ($+6.3\%$).
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lcc}
+\toprule
+& G1 & G2\\
+\midrule
+Peak $u$ behind wall ($x\approx2.06$) & 2.22 & 2.09\\
+Max $u$ in view (inside stick tips) & 2.23 & 2.50\\
+Flow share within 0.02 of walls at $x=2.1$ (uniform: 0.32) & 0.65 & 0.54\\
+Net drop & 265.70 & 282.42\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{g1_vs_g2_xy_t1.png}
+\caption{G1 (left) and G2 (right), x-velocity with streamlines on a common scale. The pattern is the same; G2 resolves the hot stick ends and the stagnation pockets at the walls.}
+\end{figure}
+
+\begin{takeaway}The jet pattern is robust to refinement, but its magnitude is not yet converged. G3 is required before quoting a jet strength or a GCI.\end{takeaway}
+
+\subsection{T8. Flat-end test}
+\textbf{Question.} Is the cause the setup (ellipse shape) or the simulation itself?
+
+\textbf{Method.} The new input \texttt{Rod cross section : rectangle} (\job{583692c}) makes each stick a rectangle of the same area: thickness $\pi/4\times0.060=0.0471$, the same height, with exact cell-overlap fractions (area error $10^{-13}$). Walls, permeability and grid are unchanged. Jobs: \job{3378101} (active) and \job{3378435} (control). The first control, \job{3378102}, hung in MPI start-up on a faulty node and was resubmitted.
+
+\textbf{Results.}
+\begin{itemize}
+  \item Flow through the sticks becomes nearly uniform: u from 1.10 to 1.27 across each stick, against 1.04 to 1.55 for the ellipse.
+  \item The centre wakes disappear: u at $x=2.1$ is 1.00, against 0.48.
+  \item The jets behind the walls fall from 2.22 to 1.60 at $x=2.06$.
+  \item The net drop is 286.58, 7.9\% above the ellipse at equal stick area, because the stick ends are no longer thin.
+  \item A weaker streak remains behind each wall. The transverse velocity shows its source. The 0.020-deep separators leave open pockets in front of and behind each wall. Flow turns sideways from the upstream pocket into the stick end ($v\approx0.74$), crosses only 0.02 of porous material, and leaves into the downstream pocket ($v\approx0.68$).
+\end{itemize}
+
+\begin{takeaway}Removing the taper removes most of the jet, so the solver is not the cause. The remaining streak is a second geometric path: the pockets beside thin separators.\end{takeaway}
+
+\subsection{T9. Full-depth separators}
+\textbf{Question.} Does the pocket path explain the remaining streak, and how much of the elliptical-stick jet does it carry?
+
+\textbf{Method.} \texttt{Separator wall depth} is set equal to the stick thickness (0.0471 flat, 0.060 ellipse), so each wall covers the whole stick end and no pockets remain. Jobs: flat \job{3398851}/\job{3398852}, ellipse \job{3398853}/\job{3398854}. All four G1 runs in Fig.~\ref{fig:four} have the same stick area, permeability and grid.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccc}
+\toprule
+Case & Max $u$ downstream & $u$ behind wall ($x=2.06$) & Near-wall flow share ($x=2.1$)\\
+\midrule
+Ellipse, thin walls (production) & 2.23 & 2.22 & 0.65\\
+Flat, thin walls & 1.66 & 1.60 & 0.42\\
+Ellipse, full-depth walls & 2.95$^\ast$ & 0.39 & 0.65\\
+Flat, full-depth walls & 1.20 & 0.48 & 0.30\\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize Uniform flow gives a near-wall share (within 0.02 of each wall) of 0.32. $^\ast$In a one-cell gap between ellipse and wall on G1; not a reliable magnitude.}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{g1_four_panel_shape_depth_xy_t1.png}
+\caption{x-velocity with streamlines for elliptical (left) and flat (right) sticks with thin (top) and full-depth (bottom) separators, G1, $t^*=1$.}
+\label{fig:four}
+\end{figure}
+
+\textbf{Results.}
+\begin{itemize}
+  \item \textbf{Flat sticks with full-depth walls:} no jets. Behind each wall there is an ordinary wake ($u=0.29$ at $x=2.04$, recovering to 0.96 by $x=2.9$). The near-wall share is 0.30, essentially uniform.
+  \item \textbf{Elliptical sticks with full-depth walls:} the jets only move. A wake appears directly behind each wall. Two fast streams form along its sides instead and merge behind it within about 0.15 ($u=1.6$ by $x=2.2$). The near-wall share stays at 0.65. Inside the stick, each row still follows Darcy's law (1.15/1.26/1.50 against 1.10/1.27/1.65 predicted).
+\end{itemize}
+
+\subsubsection*{Close-up: flat sticks with flush full-depth walls}
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\linewidth]{g1_flatfull_flush_xy_t1.png}
+\caption{Flat sticks with flush full-depth separators (\job{3398851}), G1, $t^*=1$, same colour scale as Fig.~\ref{fig:four}. The rounded corners of the black outline are an artefact of drawing the $\chi=0.5$ contour between cell centres on a coarse grid. The streamlines crossing the small separator blocks are interpolation artefacts.}
+\label{fig:flush}
+\end{figure}
+
+\textbf{Is the modelled geometry really flush?} Yes. A row-by-row sum over the cells shows that every grid row carries the full stick depth 0.0471 right up to the wall. The row that straddles the stick end and the wall carries 97\% of it (0.0459) plus 0.0132 of wall, so no row offers a shortcut, and the wall covers the full depth.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccc}
+\toprule
+Row (y) & $u$ inside stick ($x=2.00$) & $x=2.06$ & $x=2.20$\\
+\midrule
+Stick centre & 1.209 & 1.187 & 1.133\\
+Halfway to the wall & 1.212 & 1.149 & 1.070\\
+Last full row before the wall & 1.221 & 1.003 & 0.928\\
+Row shared with the wall & 0.725 & 0.729 & 0.842\\
+Behind the wall & 0 (solid) & 0.475 & 0.786\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Reading the figure.}
+\begin{itemize}
+  \item \textbf{Inside the sticks the flow is uniform:} 1.209 to 1.221 from centre to wall, under 1\% variation. That is what an equal path length through the medium predicts.
+  \item \textbf{The speed is 1.2, not 1.0, because of blockage, not jets.} The walls take 16\% of the cross-section (open fraction 0.84), so mass conservation gives $1/0.84\approx1.19$ through every stick. The light colour across the whole stick is this uniform speed-up.
+  \item \textbf{Behind the walls the air is slower, not faster:} an ordinary wake (0.48 at $x=2.06$, filling in to 0.79 by $x=2.2$) as faster air from the sticks spreads sideways. The fastest flow stays mid-stick. In the elliptical production case the fastest flow (2.2) sat directly behind the walls; that reversal is the signature of the geometry-driven jets.
+\end{itemize}
+
+\textbf{Net drops.} The full-depth pairs give 314.47 (flat) and 308.98 (ellipse), 9.7\% and 16.3\% above their thin-wall counterparts. Deeper walls add solid blockage, so the drop rises even where the flow pattern barely changes.
+
+\begin{takeaway}For elliptical sticks the taper alone produces the jets, and wall depth hardly matters. For flat sticks the pockets beside thin walls are the only source of the residual streak. Geometry fully accounts for the jets; the solver plays no part.\end{takeaway}
+
+\section{Verdict and confidence}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Claim & Confidence and basis\\
+\midrule
+Jets are caused by the setup & \textbf{Near-certain.} Basis: T1--T6 (mass, walls, solver independence, Darcy rows, physical sensitivity). T8--T9 confirm it: flat sticks with full-depth walls give uniform outflow and no jets.\\
+Jets exist at all for this geometry & \textbf{High.} Basis: the same pattern on G1 and G2.\\
+Jet magnitude ($\approx2.1$--2.2) & \textbf{Moderate.} The peak falls 6\% G1$\to$G2, the G1 tip is under-resolved, and the cut-wall error is about 10\%. Needs G3.\\
+Jets exist in the real device & \textbf{Probably weak.} The first measurement (3.81\,mm, tapering only to about 3.18\,mm near the seals) indicates near-flat sticks. The remaining streak then depends on the seal depth and the end profile at the seal.\\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Attribution: modelled geometry, not the numerical method, and not yet the device}
+The jets belong to the problem definition (geometry and porous-model assumptions), not to the CFD solver. They should not yet be called a design flaw of the physical device, because the stick shape, the seal width and the near-edge permeability are assumptions rather than measurements. Suggested thesis wording:
+
+\begin{quote}\itshape
+The separator jets are a consequence of the modelled stick geometry (uniform-permeability elliptical cross-sections meeting the separators at a point), not of the numerical method, which was verified for mass conservation, wall impermeability (Poiseuille benchmark), solver independence and local Darcy consistency. Whether the physical device exhibits comparable flow concentration depends on the actual stick cross-section and seal width, which determine the near-separator resistance; sensitivity runs show the jet strength falls from 2.2 to 1.8\,$U_{in}$ with a 0.5\,mm seal and vanishes for sticks 100 times more permeable.
+\end{quote}
+
+If measured geometry later reproduces the jets, the finding becomes a real design insight: tapered or point-contact sticks bypass flow along the separators, and a wider seal or flatter sticks would reduce it.
+
+\section{Open questions}
+\begin{enumerate}
+  \item \textbf{Stick cross-section.} This is the dominant control on the jets (T8--T9). First measurement (Ramesh, fully packed 5\,g packet): 3.810\,mm maximum thickness and about 3.175\,mm near the seals, so the sticks are near-flat and much thinner than the provisional 6\,mm ellipse. Still needed: where the near-seal value was measured, and the end profile at the seal (rounded, tapered or squared).
+  \item \textbf{Seal depth.} How deep is the thermo-sealed line in the flow direction relative to the stick? For near-flat sticks, this decides whether a mild streak (thin seal, pockets, about 1.6) or none (seal spanning the stick) appears behind each separator.
+  \item \textbf{Seal at the stick ends.} The dividers are described as thermo-sealed. What is the actual seal width? A 0.5\,mm seal changes the drop by 25\% and the peak from 2.2 to 1.8.
+  \item \textbf{Permeability calibration.} $\alpha$ was fitted to the November~5 pressure line. Was that fit made with the same geometry the model uses? If the shape or seal changes, $\alpha$ must be refit, because the overall drop moves by 10--25\%.
+  \item \textbf{Continuum validity at the thin ends.} With $d\approx1.07$\,mm beads, the stick is only about 6 beads thick at its centre and fewer near the ends. Darcy flow and the uniform-porosity assumption are questionable there. Wall channelling (higher porosity near walls) is a known real effect that could act in the opposite direction.
+  \item \textbf{Bead size and porosity.} These are needed for a defensible Ergun term ($\varepsilon=0.4$ was assumed).
+  \item \textbf{Grid convergence.} Where do the jet peak and net drop settle on G3? Is the G1/G2/G3 sequence in the asymptotic range?
+  \item \textbf{Wall alignment.} Should the separator faces be aligned with grid lines ($n_y=75/150/300$) to remove the cut-wall error before the final GCI?
+  \item \textbf{Validation data.} Is there, or could there be, a downstream velocity traverse (hot-wire or Pitot) to confirm or rule out the jets experimentally?
+  \item \textbf{What the thesis reports.} If the primary quantity is the pressure drop, the jets matter mainly through the seal and shape effect on the drop. If flow uniformity is reported, the jets are central.
+\end{enumerate}
+
+\section{Minimum requirements for a viable setup}
+\begin{enumerate}
+  \item \textbf{Measured geometry:} stick cross-section, dimensions and seal width from the hardware.
+  \item \textbf{Solver verification:} done (T1--T4, completed by T8--T9).
+  \item \textbf{Permeability recalibrated} against the November~5 data using the final geometry.
+  \item \textbf{GCI on G1/G2/G3} for the final geometry: GCI for the net drop, and the jet peak reported for each grid.
+  \item \textbf{Comparison with experiment:} at least the measured pressure drop at the operating flow, and ideally a velocity profile.
+  \item \textbf{Stated sensitivity bounds:} seal, permeability, shape and Ergun (mostly available from T5--T6).
+\end{enumerate}
+\textbf{Order of work:} geometry data $\rightarrow$ freeze geometry (with grid-aligned walls) $\rightarrow$ recalibrate $\alpha$ $\rightarrow$ G1--G3 $\rightarrow$ compare with experiment. Hold the expensive G3 run (2 nodes, up to 5 days) until the geometry is frozen.
+
+\section{Self-check questions}
+\begin{enumerate}[label=Q\arabic*.]
+  \item \emph{Why does an elliptical porous stick pass more flow near its ends?}\\
+  Because the pressure drop is nearly uniform in $y$ and Darcy velocity $\propto 1/\text{chord}$; the chord tends to 0 at the ends.
+  \item \emph{What evidence rules out leakage through the separators?}\\
+  Flow per x-plane equals the inlet flow to $10^{-8}$; the velocity in solid cells is zero; and the Poiseuille channels carry exactly 1/3 each.
+  \item \emph{Why does a cut wall give a $\sim$10\% error while an aligned wall gives $<$1.4\%?}\\
+  $dp/dx\propto h^{-3}$, and a staircase snap of 0.44 cell on G2 shifts $h$ by about 3\%.
+  \item \emph{Why did the seal raise the drop by 25\% while Ergun raised it by only 9.7\%?}\\
+  The seal closes the lowest-resistance paths (the thin tips). Ergun adds a uniform inertial term that is small at this speed.
+  \item \emph{What result of T8 or T9 would have implicated the solver, and what happened?}\\
+  Streams of about 2 behind the walls persisting with flat sticks and full-depth walls. Instead the flow became uniform, with only ordinary wakes.
+  \item \emph{Why did full-depth walls remove the jets for flat sticks but not for ellipses?}\\
+  For flat sticks the residual jet came from the pockets, which full-depth walls close. For ellipses the thin stick ends remain the easiest path, so their flow still gathers beside and behind each wall.
+  \item \emph{Why are the jets not grid-converged, and what does that imply?}\\
+  G1 lumps the thin tip into one cut-cell row. The peak magnitude is uncertain by roughly 5--10\% until G3, but the pattern is robust.
+\end{enumerate}
+
+\section*{Reference: runs and files}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Item & Jobs / path\\
+\midrule
+GCI G1 pair (original, fixed) & \job{3351850}/\job{3351853}; \job{3373198}/\job{3373199}\\
+GCI G2 pair & \job{3351851}/\job{3351854}\\
+GCI G3 pair & \job{3351852}/\job{3351855} cancelled; awaiting resubmission\\
+Sensitivity (Ergun, seal) & \job{3358333}; \job{3358334}/\job{3358335}\\
+Permeability sweep & \job{3368769}, \job{3368770}, \job{3368771}\\
+Poiseuille (fixed) & \job{3372963}--\job{3372968}\\
+Solver test & \job{3371133}/\job{3371134}\\
+Flat-end test & \job{3378101}/\job{3378435} (first control \job{3378102} failed on a bad node)\\
+Full-depth separators & flat \job{3398851}/\job{3398852}; ellipse \job{3398853}/\job{3398854}\\
+Key commits & \job{c620bdc} wall fix; \job{a712674} pcg\_pfmg default; \job{583692c} rectangle option\\
+Scripts & \texttt{poiseuille\_check.py}, \texttt{render\_wall\_fix\_proof.py}, \texttt{check\_ellipse\_horizon.py}, \texttt{measure\_separator\_flux.py}\\
+\bottomrule
+\end{tabularx}
+
+\end{document}

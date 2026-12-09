@@ -288,3 +288,46 @@ local renders. The final pressure field shows the sharp packet drop; velocity
 magnitude shows eight downstream jets and slower wakes. The ignored local copy
 is `paraview_data/g3_ellipse_t3`, and provenance/checksums are recorded in
 `G3_VISUALIZATION_MANIFEST.md`. Preserve an external or backed-up copy.
+
+### Advisor-requested x-normal velocity cuts
+
+`render_advisor_xcuts.py` reproducibly renders the final G3 state on five
+x-normal planes: `x = 1.00`, `1.97`, `2.00`, `2.03`, and `3.00` (the default
+`--cuts advisor` preset). The outer planes match the upstream and downstream
+pressure-sampling locations; the inner three sample the start, middle, and end
+of the `1.97-2.03` stick slab. Since 2026-12-07 each plane is moved to the
+nearest cell centre, because a plane on a cell face shows an arbitrary side and
+`x = 2.00` and `3.00` are faces on every grid. Planes that fall in the same cell
+as an earlier one are skipped with a message, and the script prints the cell
+each plane samples. Only fully fluid cells (`wall_vf >= 0.999999`) are shown.
+It writes `velocity_x`, `velocity_y`, and `porous_mask` image sets with
+identical framing, one shared scale for all x-velocity plots, and a symmetric
+shared scale for all y-velocity plots. `--cuts closeup` adds planes just behind
+the sticks for the three-stick close-up study. The original 2026-11-25 G3
+images used unsnapped positions and also showed immersed-boundary cut cells.
+
+From the study directory, run:
+
+```sh
+/Applications/ParaView-6.1.1.app/Contents/bin/pvpython \
+  render_advisor_xcuts.py \
+  paraview_data/g3_ellipse_t3/ensight/srp_channel/nga.case \
+  paraview_data/g3_ellipse_t3/advisor_xcuts
+```
+
+The local field data and rendered images remain Git-ignored because they are
+generated artifacts. The rendering script and this invocation are tracked.
+
+## Separator representation across grids — 2026-12-07
+
+Startup-only FFT checks of `input.g1.ellipse_horizon.active`, `input.g1.walls_mesh.smoke`, and `input.g2.ellipse_production.active` compared commit `9de3190` (exact separator fluid fraction) with the previous build. The new VF matches the analytic rectangle overlap to single precision; before, it was off by up to 0.67 (G1), 0.62 (G1 walls_mesh) and 0.49 (G2). Only separator cut cells changed, and almost all became more solid.
+
+These FFT runs have no step that makes wall cells solid, so a separator blocks flow only where it covers whole cells. Analytically, for the production geometry:
+
+| Grid | Interior separators (requested 0.02) | Edge closures (requested 0.01) |
+|---|---|---|
+| G1 | modelled 0.025; 1 fully solid row | modelled 0.025; none |
+| G2 | modelled 0.02; none (88% of two rows) | modelled 0.0125; none |
+| G3 | modelled 0.02; 2 solid rows | modelled 0.01; 1 solid row |
+
+Wall blocking therefore varies non-monotonically with refinement, in addition to the modelled-thickness change on G1/G2. This is a second likely cause of the rejected oscillatory GCI (223.5 / 286.7 / 280.4). HYPRE builds avoid it by making centre-inside cells solid.

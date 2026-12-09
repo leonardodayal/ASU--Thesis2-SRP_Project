@@ -7,19 +7,20 @@
 module simulation
    use precision,         only: WP
    use geometry,          only: cfg
-   use fft2d_class,       only: fft2d
    use ddadi_class,       only: ddadi
    use incomp_class,      only: incomp
+   use linsol_class,      only: linsol
    use timetracker_class, only: timetracker
    use ensight_class,     only: ensight
    use event_class,       only: event
    use monitor_class,     only: monitor
+   use pressure_solver_factory, only: pressure_solver_name
    implicit none
    private
 
    type(incomp),      public :: fs
    type(timetracker), public :: time
-   type(fft2d),       public :: ps
+   class(linsol), allocatable, public :: ps
    type(ddadi),       public :: vs
 
    type(ensight) :: ens_out
@@ -84,6 +85,83 @@ contains
       end if
    end function ellipse_cell_fraction
 
+   ! Exact fraction of a cell covered by an axis-aligned rectangle with the
+   ! given centre and half-widths (flat-ended stick cross-section).
+   pure function rectangle_cell_fraction(xlo,xhi,ylo,yhi,xc,yc,xhalf,yhalf) result(fraction)
+      real(WP), intent(in) :: xlo,xhi,ylo,yhi,xc,yc,xhalf,yhalf
+      real(WP) :: fraction
+      fraction=max(0.0_WP,min(xhi,xc+xhalf)-max(xlo,xc-xhalf))*&
+      &        max(0.0_WP,min(yhi,yc+yhalf)-max(ylo,yc-yhalf))/((xhi-xlo)*(yhi-ylo))
+   end function rectangle_cell_fraction
+
+   ! Fraction of a cell covered by a 'tapered' stick: flat ends at |y-yc|=yhalf
+   ! and a parabolic streamwise half-thickness from xhalf_max at the centre to
+   ! xhalf_edge at the ends (pillow-shaped pocket, measured 2026-12-07).
+   pure function tapered_cell_fraction(xlo,xhi,ylo,yhi,xc,yc,xhalf_max,xhalf_edge,yhalf,&
+   &                                   samples_per_direction) result(fraction)
+      real(WP), intent(in) :: xlo,xhi,ylo,yhi,xc,yc,xhalf_max,xhalf_edge,yhalf
+      integer, intent(in) :: samples_per_direction
+      real(WP) :: fraction,dx_near,dy_near,dx_far,dy_far,xq,yq
+      integer :: ii,jj,n_inside
+      dx_near=max(xlo-xc,0.0_WP,xc-xhi)
+      dy_near=max(ylo-yc,0.0_WP,yc-yhi)
+      dx_far=max(abs(xlo-xc),abs(xhi-xc))
+      dy_far=max(abs(ylo-yc),abs(yhi-yc))
+      ! The half-thickness decreases with |y-yc|, so the far corner decides full
+      ! coverage and the near corner decides no coverage.
+      if (dy_far.le.yhalf.and.dx_far.le.half(dy_far)) then
+         fraction=1.0_WP
+      else if (dy_near.ge.yhalf.or.dx_near.ge.half(dy_near)) then
+         fraction=0.0_WP
+      else
+         n_inside=0
+         do jj=1,samples_per_direction
+            yq=ylo+(real(jj,WP)-0.5_WP)*(yhi-ylo)/real(samples_per_direction,WP)
+            if (abs(yq-yc).gt.yhalf) cycle
+            do ii=1,samples_per_direction
+               xq=xlo+(real(ii,WP)-0.5_WP)*(xhi-xlo)/real(samples_per_direction,WP)
+               if (abs(xq-xc).le.half(abs(yq-yc))) n_inside=n_inside+1
+            end do
+         end do
+         fraction=real(n_inside,WP)/real(samples_per_direction**2,WP)
+      end if
+   contains
+      pure real(WP) function half(d)
+         real(WP), intent(in) :: d
+         half=xhalf_edge+(xhalf_max-xhalf_edge)*(1.0_WP-min(d/yhalf,1.0_WP)**2)
+      end function half
+   end function tapered_cell_fraction
+
+   ! Fraction of a cell covered by a superellipse |x/a|^p+|y/b|^p<=1 ('pinched'
+   ! stick: full over most of its height, pinching to the seal at |y|=b).
+   pure function superellipse_cell_fraction(xlo,xhi,ylo,yhi,xc,yc,xradius,yradius,&
+   &                                        expo,samples_per_direction) result(fraction)
+      real(WP), intent(in) :: xlo,xhi,ylo,yhi,xc,yc,xradius,yradius,expo
+      integer, intent(in) :: samples_per_direction
+      real(WP) :: fraction,dx_near,dy_near,dx_far,dy_far,xq,yq
+      integer :: ii,jj,n_inside
+      dx_near=max(xlo-xc,0.0_WP,xc-xhi)
+      dy_near=max(ylo-yc,0.0_WP,yc-yhi)
+      dx_far=max(abs(xlo-xc),abs(xhi-xc))
+      dy_far=max(abs(ylo-yc),abs(yhi-yc))
+      if ((dx_far/xradius)**expo+(dy_far/yradius)**expo.le.1.0_WP) then
+         fraction=1.0_WP
+      else if ((dx_near/xradius)**expo+(dy_near/yradius)**expo.ge.1.0_WP) then
+         fraction=0.0_WP
+      else
+         n_inside=0
+         do jj=1,samples_per_direction
+            yq=ylo+(real(jj,WP)-0.5_WP)*(yhi-ylo)/real(samples_per_direction,WP)
+            do ii=1,samples_per_direction
+               xq=xlo+(real(ii,WP)-0.5_WP)*(xhi-xlo)/real(samples_per_direction,WP)
+               if ((abs(xq-xc)/xradius)**expo+(abs(yq-yc)/yradius)**expo.le.1.0_WP) &
+               &  n_inside=n_inside+1
+            end do
+         end do
+         fraction=real(n_inside,WP)/real(samples_per_direction**2,WP)
+      end if
+   end function superellipse_cell_fraction
+
    function left_of_domain(pg,i,j,k) result(isIn)
       use pgrid_class, only: pgrid
       class(pgrid), intent(in) :: pg
@@ -99,6 +177,38 @@ contains
       logical :: isIn
       isIn=(i.eq.pg%imax+1)
    end function right_of_domain
+
+   function bottom_of_domain(pg,i,j,k) result(isIn)
+      use pgrid_class, only: pgrid
+      class(pgrid), intent(in) :: pg
+      integer, intent(in) :: i,j,k
+      logical :: isIn
+      isIn=(j.eq.pg%jmin)
+   end function bottom_of_domain
+
+   function top_of_domain(pg,i,j,k) result(isIn)
+      use pgrid_class, only: pgrid
+      class(pgrid), intent(in) :: pg
+      integer, intent(in) :: i,j,k
+      logical :: isIn
+      isIn=(j.eq.pg%jmax+1)
+   end function top_of_domain
+
+   function back_of_domain(pg,i,j,k) result(isIn)
+      use pgrid_class, only: pgrid
+      class(pgrid), intent(in) :: pg
+      integer, intent(in) :: i,j,k
+      logical :: isIn
+      isIn=(k.eq.pg%kmin)
+   end function back_of_domain
+
+   function front_of_domain(pg,i,j,k) result(isIn)
+      use pgrid_class, only: pgrid
+      class(pgrid), intent(in) :: pg
+      integer, intent(in) :: i,j,k
+      logical :: isIn
+      isIn=(k.eq.pg%kmax+1)
+   end function front_of_domain
 
    subroutine update_diagnostics
       use mpi_f08,  only: MPI_ALLREDUCE,MPI_SUM
@@ -312,6 +422,34 @@ contains
       p_avg=p_avg/area
    end subroutine sample_pressure_plane
 
+   !> Make the pressure right-hand side sum to zero over active cells.  The
+   !> pressure operator is pure Neumann, so a solution exists only for a
+   !> zero-sum RHS; round-off otherwise leaves an unsolvable residual floor
+   !> for the iterative HYPRE solver.  (The FFT solver drops this mode itself.)
+   subroutine remove_rhs_mean
+      use mpi_f08,  only: MPI_ALLREDUCE,MPI_SUM
+      use parallel, only: MPI_REAL_WP
+      integer :: i,j,k,ierr
+      real(WP) :: my_sum(2),total(2)
+
+      my_sum=0.0_WP
+      do k=cfg%kmin_,cfg%kmax_
+         do j=cfg%jmin_,cfg%jmax_
+            do i=cfg%imin_,cfg%imax_
+               if (cfg%VF(i,j,k).gt.0.0_WP) my_sum=my_sum+[fs%psolv%rhs(i,j,k),1.0_WP]
+            end do
+         end do
+      end do
+      call MPI_ALLREDUCE(my_sum,total,2,MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
+      do k=cfg%kmin_,cfg%kmax_
+         do j=cfg%jmin_,cfg%jmax_
+            do i=cfg%imin_,cfg%imax_
+               if (cfg%VF(i,j,k).gt.0.0_WP) fs%psolv%rhs(i,j,k)=fs%psolv%rhs(i,j,k)-total(1)/total(2)
+            end do
+         end do
+      end do
+   end subroutine remove_rhs_mean
+
    subroutine simulation_init
       use param, only: param_exists,param_read
       implicit none
@@ -335,7 +473,8 @@ contains
       ! Build the NGA2 flow solver, then layer the SRP porous geometry and
       ! application diagnostics onto the generic incompressible-flow objects.
       create_flow_solver: block
-         use incomp_class, only: bcond,dirichlet,clipped_neumann
+         use incomp_class, only: bcond,dirichlet,clipped_neumann,slip
+         use pressure_solver_factory, only: pressure_solver_init
          use messager,     only: log
          use mpi_f08,      only: MPI_ALLREDUCE,MPI_INTEGER,MPI_SUM
          use parallel,     only: MPI_REAL_WP
@@ -344,14 +483,16 @@ contains
          integer :: rod_fraction_samples
          real(WP) :: visc,Uin,alpha,x_start,x_end
          real(WP) :: rod_diameter,rod_thickness,rod_span,rod_y,sheet_x,cell_fraction
-         real(WP) :: inner_fraction,outer_fraction,mesh_thickness
-         real(WP) :: mesh_linear_resistance,mesh_quadratic_resistance
+         real(WP) :: inner_fraction,outer_fraction,mesh_thickness,vf_open
+         real(WP) :: mesh_linear_resistance,mesh_quadratic_resistance,mesh_layer_thickness
+         real(WP) :: my_porous_area,porous_area
          integer :: mesh_layer_cells
          real(WP) :: sheet_spacing,stack_center_x,sheet_pressure_offset
          real(WP) :: default_sheet_pressure_offset,nominal_rod_area,max_area_error
          real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area
          integer, dimension(:,:), allocatable :: my_partial_cells,partial_cells
-         character(len=32) :: porous_geometry
+         character(len=32) :: porous_geometry,lateral_boundary,rod_cross_section
+         real(WP) :: rod_edge_thickness,rod_pinch_exponent
          character(len=160) :: message
 
          fs=incomp(cfg=cfg,name='SRP open channel')
@@ -378,6 +519,16 @@ contains
          darcy_coeff=visc/alpha
          mesh_layer_cells=0
          call param_read('Mesh layer cells',mesh_layer_cells,default=0)
+         ! A fixed physical thickness keeps the modelled skin identical on every
+         ! grid; 'Mesh layer cells' (thickness scaling with the grid) is kept
+         ! for historical inputs.
+         mesh_layer_thickness=0.0_WP
+         if (param_exists('Mesh layer thickness')) &
+         &  call param_read('Mesh layer thickness',mesh_layer_thickness)
+         if (mesh_layer_thickness.lt.0.0_WP) error stop 'Mesh layer thickness must be nonnegative'
+         if (mesh_layer_thickness.gt.0.0_WP.and.mesh_layer_cells.gt.0) &
+         &  error stop 'Set either Mesh layer thickness or Mesh layer cells, not both'
+         mesh_thickness=0.0_WP
          mesh_linear_resistance=0.0_WP
          mesh_quadratic_resistance=0.0_WP
          if (param_exists('Mesh linear resistance')) &
@@ -388,12 +539,25 @@ contains
          if (mesh_linear_resistance.lt.0.0_WP.or.mesh_quadratic_resistance.lt.0.0_WP) &
          &  error stop 'Mesh resistance coefficients must be nonnegative'
          mesh_darcy_coeff=0.0_WP; mesh_forchheimer_coeff=0.0_WP
+         call param_read('Lateral boundary',lateral_boundary,default='wall')
+         if (trim(lateral_boundary).eq.'slip') then
+            call fs%add_bcond(name='bottom_slip',type=slip,&
+            &  locator=bottom_of_domain,face='y',dir=-1,canCorrect=.false.)
+            call fs%add_bcond(name='top_slip',type=slip,&
+            &  locator=top_of_domain,face='y',dir=+1,canCorrect=.false.)
+            call fs%add_bcond(name='back_slip',type=slip,&
+            &  locator=back_of_domain,face='z',dir=-1,canCorrect=.false.)
+            call fs%add_bcond(name='front_slip',type=slip,&
+            &  locator=front_of_domain,face='z',dir=+1,canCorrect=.false.)
+         else if (trim(lateral_boundary).ne.'wall') then
+            error stop 'Lateral boundary must be wall or slip'
+         end if
          call fs%add_bcond(name='inflow', type=dirichlet,&
          &                 locator=left_of_domain,face='x',dir=-1,canCorrect=.false.)
          call fs%add_bcond(name='outflow',type=clipped_neumann,&
          &                 locator=right_of_domain,face='x',dir=+1,canCorrect=.true.)
 
-         ps=fft2d(cfg=cfg,name='Pressure',nst=7)
+         call pressure_solver_init(ps,cfg)
          vs=ddadi(cfg=cfg,name='Velocity',nst=7)
          call fs%setup(pressure_solver=ps,implicit_solver=vs)
 
@@ -417,6 +581,21 @@ contains
             call param_read('Rod diameter',rod_diameter)
             call param_read('Rod thickness',rod_thickness,default=rod_diameter)
             call param_read('Rod fraction samples per direction',rod_fraction_samples,default=64)
+            ! ellipse (default, historical) or rectangle: a flat-ended stick of
+            ! the same thickness at every height, for testing tip-flow effects.
+            call param_read('Rod cross section',rod_cross_section,default='ellipse')
+            if (trim(rod_cross_section).ne.'ellipse'.and.trim(rod_cross_section).ne.'rectangle'.and.&
+            &   trim(rod_cross_section).ne.'tapered'.and.trim(rod_cross_section).ne.'pinched') &
+            &  error stop 'Rod cross section must be ellipse, rectangle, tapered or pinched'
+            ! pinched: superellipse exponent (2 = ellipse; larger = fuller body
+            ! with a shorter pinch to the seal).
+            call param_read('Rod pinch exponent',rod_pinch_exponent,default=2.0_WP)
+            if (rod_pinch_exponent.lt.1.0_WP) error stop 'Rod pinch exponent must be at least 1'
+            ! tapered: Rod thickness is the centre (maximum) thickness and Rod
+            ! edge thickness the thickness at the flat ends next to the seals.
+            call param_read('Rod edge thickness',rod_edge_thickness,default=rod_thickness)
+            if (rod_edge_thickness.le.0.0_WP.or.rod_edge_thickness.gt.rod_thickness) &
+            &  error stop 'Rod edge thickness must be in (0, Rod thickness]'
             call param_read('Rod center span',rod_span)
             if (trim(porous_geometry).eq.'aligned_rods_z') then
                call param_read('Rod sheet x',stack_center_x)
@@ -435,10 +614,14 @@ contains
             &  error stop 'Rod fraction samples per direction must be positive'
             if (rod_span.lt.0.0_WP) error stop 'Rod center span must be nonnegative'
             if (sheet_spacing.lt.0.0_WP) error stop 'Sheet spacing must be nonnegative'
-            mesh_thickness=real(mesh_layer_cells,WP)*minval(cfg%dx(cfg%imin_:cfg%imax_))
-            mesh_thickness=min(mesh_thickness,&
-            &  real(mesh_layer_cells,WP)*minval(cfg%dy(cfg%jmin_:cfg%jmax_)))
-            if (mesh_layer_cells.gt.0) then
+            if (mesh_layer_thickness.gt.0.0_WP) then
+               mesh_thickness=mesh_layer_thickness
+            else
+               mesh_thickness=real(mesh_layer_cells,WP)*minval(cfg%dx(cfg%imin_:cfg%imax_))
+               mesh_thickness=min(mesh_thickness,&
+               &  real(mesh_layer_cells,WP)*minval(cfg%dy(cfg%jmin_:cfg%jmax_)))
+            end if
+            if (mesh_thickness.gt.0.0_WP) then
                ! These are integrated coefficients for one traversal of the
                ! represented mesh skin.  Normal flow through a closed annulus
                ! traverses its upstream and downstream sides separately.
@@ -484,15 +667,50 @@ contains
                   end if
                   do j=cfg%jmino_,cfg%jmaxo_
                      do i=cfg%imino_,cfg%imaxo_
-                        cell_fraction=ellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
-                        &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
-                        &  0.5_WP*rod_diameter,rod_fraction_samples)
+                        if (trim(rod_cross_section).eq.'rectangle') then
+                           cell_fraction=rectangle_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_diameter)
+                        else if (trim(rod_cross_section).eq.'tapered') then
+                           cell_fraction=tapered_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_edge_thickness,0.5_WP*rod_diameter,rod_fraction_samples)
+                        else if (trim(rod_cross_section).eq.'pinched') then
+                           cell_fraction=superellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_diameter,rod_pinch_exponent,rod_fraction_samples)
+                        else
+                           cell_fraction=ellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_diameter,rod_fraction_samples)
+                        end if
                         inner_fraction=cell_fraction
                         outer_fraction=inner_fraction
-                        if (mesh_layer_cells.gt.0) outer_fraction=ellipse_cell_fraction(&
-                        &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
-                        &  0.5_WP*rod_thickness+mesh_thickness,&
-                        &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
+                        if (mesh_thickness.gt.0.0_WP) then
+                           if (trim(rod_cross_section).eq.'rectangle') then
+                              outer_fraction=rectangle_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                              &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
+                              &  0.5_WP*rod_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_diameter+mesh_thickness)
+                           else if (trim(rod_cross_section).eq.'tapered') then
+                              outer_fraction=tapered_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                              &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
+                              &  0.5_WP*rod_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_edge_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
+                           else if (trim(rod_cross_section).eq.'pinched') then
+                              outer_fraction=superellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
+                              &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
+                              &  0.5_WP*rod_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_diameter+mesh_thickness,rod_pinch_exponent,&
+                              &  rod_fraction_samples)
+                           else
+                              outer_fraction=ellipse_cell_fraction(&
+                              &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
+                              &  0.5_WP*rod_thickness+mesh_thickness,&
+                              &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
+                           end if
+                        end if
                         if (i.ge.cfg%imin_.and.i.le.cfg%imax_.and.&
                         &   j.ge.cfg%jmin_.and.j.le.cfg%jmax_.and.cfg%kproc.eq.1) then
                            my_rod_area(l,m)=my_rod_area(l,m)+cell_fraction*&
@@ -504,21 +722,45 @@ contains
                         ! but a positive outer mesh fraction.
                         if (outer_fraction.le.0.0_WP) cycle
                         do k=cfg%kmino_,cfg%kmaxo_
-                           if (cfg%VF(i,j,k).gt.0.5_WP) &
-                           &  chi_p(i,j,k)=max(chi_p(i,j,k),cell_fraction)
-                           if (cfg%VF(i,j,k).gt.0.5_WP.and.outer_fraction.gt.inner_fraction) &
-                           &  chi_mesh(i,j,k)=max(chi_mesh(i,j,k),outer_fraction-inner_fraction)
+                           ! Cut cells at immersed walls also carry resistance;
+                           ! otherwise a wall-stick junction becomes an open
+                           ! slot.  The fractions are of the whole cell, so
+                           ! divide by VF to weight the open part.  VF=1
+                           ! cells are unchanged.
+                           vf_open=max(cfg%VF(i,j,k),epsilon(1.0_WP))
+                           chi_p(i,j,k)=max(chi_p(i,j,k),&
+                           &  min(1.0_WP,inner_fraction/vf_open))
+                           chi_mesh(i,j,k)=max(chi_mesh(i,j,k),&
+                           &  min(1.0_WP,outer_fraction/vf_open)-&
+                           &  min(1.0_WP,inner_fraction/vf_open))
                         end do
                      end do
                   end do
                end do
             end do
+            ! Neighbouring sticks are combined with max(), so a cut cell can
+            ! receive bead fraction from one stick and skin fraction from
+            ! another.  Keep the total resistive fraction of a cell at most 1;
+            ! the bead takes precedence.
+            chi_mesh=min(chi_mesh,1.0_WP-chi_p)
             call MPI_ALLREDUCE(my_rod_area,rod_area,n_rods*n_sheets,&
             &  MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
             call MPI_ALLREDUCE(my_partial_cells,partial_cells,n_rods*n_sheets,&
             &  MPI_INTEGER,MPI_SUM,cfg%comm,ierr)
-            nominal_rod_area=acos(-1.0_WP)*(0.5_WP*rod_thickness)*&
-            &                              (0.5_WP*rod_diameter)
+            if (trim(rod_cross_section).eq.'rectangle') then
+               nominal_rod_area=rod_thickness*rod_diameter
+            else if (trim(rod_cross_section).eq.'pinched') then
+               ! Superellipse area 4ab Gamma(1+1/p)^2/Gamma(1+2/p).
+               nominal_rod_area=rod_thickness*rod_diameter*&
+               &  gamma(1.0_WP+1.0_WP/rod_pinch_exponent)**2/gamma(1.0_WP+2.0_WP/rod_pinch_exponent)
+            else if (trim(rod_cross_section).eq.'tapered') then
+               ! Integral of the parabolic thickness over the stick height.
+               nominal_rod_area=rod_diameter*(rod_edge_thickness+&
+               &  2.0_WP/3.0_WP*(rod_thickness-rod_edge_thickness))
+            else
+               nominal_rod_area=acos(-1.0_WP)*(0.5_WP*rod_thickness)*&
+               &                              (0.5_WP*rod_diameter)
+            end if
             max_area_error=maxval(abs(100.0_WP*(rod_area/nominal_rod_area-1.0_WP)))
             write(message,'("Porous mask audit: maximum rod-area error = ",es12.5," percent")') &
             &  max_area_error
@@ -537,6 +779,31 @@ contains
                end do
                close(iunit)
             end if
+            ! The audit above measures the analytic sticks.  Walls can remove
+            ! part of that area (solid cells carry no resistance), so also
+            ! report the area that actually carries porous resistance in one
+            ! z plane (the one through z=0): chi_p weighted by the fluid fraction.
+            my_porous_area=0.0_WP
+            do k=cfg%kmin_,cfg%kmax_
+               if (cfg%z(k).gt.0.0_WP.or.cfg%z(k+1).le.0.0_WP) cycle
+               do j=cfg%jmin_,cfg%jmax_
+                  do i=cfg%imin_,cfg%imax_
+                     my_porous_area=my_porous_area+chi_p(i,j,k)*cfg%VF(i,j,k)*cfg%dx(i)*cfg%dy(j)
+                  end do
+               end do
+            end do
+            call MPI_ALLREDUCE(my_porous_area,porous_area,1,MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
+            write(message,'("Porous mask audit: effective porous area = ",es12.5," of nominal ",es12.5)') &
+            &  porous_area,real(n_rods*n_sheets,WP)*nominal_rod_area
+            call log(trim(message))
+            if (cfg%amRoot) then
+               open(newunit=iunit,file='monitor/porous_area_audit.csv',status='replace',&
+               &    action='write')
+               write(iunit,'(a)') 'nominal_area,mask_area,effective_area,mesh_thickness'
+               write(iunit,'(es24.16,3(",",es24.16))') real(n_rods*n_sheets,WP)*nominal_rod_area,&
+               &  sum(rod_area),porous_area,mesh_thickness
+               close(iunit)
+            end if
             deallocate(my_rod_area,rod_area,my_partial_cells,partial_cells)
          case default
             error stop 'Unknown porous geometry'
@@ -547,6 +814,10 @@ contains
          do k=cfg%kmin_,cfg%kmax_
             do j=cfg%jmin_,cfg%jmax_
                do i=cfg%imin_,cfg%imax_
+                  ! NGA2 never updates wall-masked faces (umask=1), so they
+                  ! must start at zero; a nonzero value would stay frozen and
+                  ! carry flow into and out of the solid cells.
+                  if (fs%umask(i,j,k).eq.1) cycle
                   fs%U(i,j,k)=sum(fs%itpr_x(:,i,j,k)*cfg%VF(i-1:i,j,k))*Uin
                end do
             end do
@@ -767,14 +1038,20 @@ contains
                         if (fs%umask(i,j,k).eq.0) then
                            vf=sum(fs%itpr_x(:,i,j,k)*cfg%VF(i-1:i,j,k))
                            fs%U(i,j,k)=vf*fs%U(i,j,k)
+                        else if (fs%umask(i,j,k).eq.1) then
+                           fs%U(i,j,k)=0.0_WP
                         end if
                         if (fs%vmask(i,j,k).eq.0) then
                            vf=sum(fs%itpr_y(:,i,j,k)*cfg%VF(i,j-1:j,k))
                            fs%V(i,j,k)=vf*fs%V(i,j,k)
+                        else if (fs%vmask(i,j,k).eq.1) then
+                           fs%V(i,j,k)=0.0_WP
                         end if
                         if (fs%wmask(i,j,k).eq.0) then
                            vf=sum(fs%itpr_z(:,i,j,k)*cfg%VF(i,j,k-1:k))
                            fs%W(i,j,k)=vf*fs%W(i,j,k)
+                        else if (fs%wmask(i,j,k).eq.1) then
+                           fs%W(i,j,k)=0.0_WP
                         end if
                      end do
                   end do
@@ -788,6 +1065,7 @@ contains
             ! correction and subtract its gradient so continuity is satisfied.
             call fs%get_div()
             fs%psolv%rhs=-cfg%vol*fs%div*fs%rho/time%dt
+            if (pressure_solver_name.eq.'HYPRE') call remove_rhs_mean()
             fs%psolv%sol=0.0_WP
             call fs%psolv%solve()
             call fs%shift_p(fs%psolv%sol)

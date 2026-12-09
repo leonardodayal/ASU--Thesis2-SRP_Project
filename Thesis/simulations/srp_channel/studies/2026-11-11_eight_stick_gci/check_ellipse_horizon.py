@@ -43,8 +43,13 @@ def load_case(case_dir, final_time, window_start):
     evolved = [row for row in simulation if row[0] > 0.0]
     if not evolved:
         raise ValueError(f"No evolved simulation rows in {case_dir}")
+    pressure_by_step = {}
+    for row in window:
+        if row[0] in pressure_by_step:
+            raise ValueError(f"Duplicate timestep {row[0]:g} in {monitor / 'sheet_pressure'}")
+        pressure_by_step[row[0]] = row[4]
     return {
-        "pressure": {row[0]: row[4] for row in window},
+        "pressure": pressure_by_step,
         "max_mass_error": max(abs(row[4]) for row in flow),
         "max_cfl": max(row[3] for row in evolved),
         "max_divergence": max(abs(row[8]) for row in evolved),
@@ -60,6 +65,7 @@ def main():
     parser.add_argument("--pressure-tolerance", type=float, default=0.01)
     parser.add_argument("--mass-tolerance", type=float, default=1.0e-10)
     parser.add_argument("--cfl-limit", type=float, default=0.8)
+    parser.add_argument("--divergence-tolerance", type=float, default=1.0e-7)
     args = parser.parse_args()
 
     window_start = args.final_time * (1.0 - args.window_fraction)
@@ -97,6 +103,7 @@ def main():
             and math.isfinite(case["max_divergence"])
             and case["max_mass_error"] <= args.mass_tolerance
             and case["max_cfl"] <= args.cfl_limit
+            and case["max_divergence"] <= args.divergence_tolerance
         )
         passed &= diagnostics_ok
         print(

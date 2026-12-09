@@ -61,6 +61,29 @@ def save_xy(view, output):
     SaveScreenshot(str(output), view, ImageResolution=[1400, 900])
 
 
+def cell_centre(case, axis, value):
+    """Cell centre nearest to `value` along axis 0/1/2 of the Ensight grid.
+
+    Slicing exactly on a cell face makes VTK show the cells on one side only,
+    and which side depends on the grid; slicing at a centre avoids that.
+    """
+    import struct
+    import numpy as np
+
+    data = (Path(case).resolve().parent / "geometry").read_bytes()
+    offset = data.index(b"block rectilinear") + 80
+    counts = struct.unpack("<3i", data[offset:offset + 12])
+    offset += 12
+    for index, count in enumerate(counts):
+        nodes = np.frombuffer(data, "<f4", count, offset).astype(float)
+        offset += 4 * count
+        if index == axis:
+            centres = 0.5 * (nodes[:-1] + nodes[1:])
+            nearest = int(np.argmin(np.abs(centres - value)))
+            return float(centres[nearest]), float(nodes[nearest]), float(nodes[nearest + 1])
+    raise ValueError(f"Invalid axis {axis}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("case", type=Path, help="Path to nga.case")
@@ -69,6 +92,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
 
     reader = EnSightReader(CaseFileName=str(args.case.resolve()))
+    z_mid = cell_centre(args.case, 2, 0.0)[0]
+    print(f"z slice at cell centre {z_mid:.6g}")
     reader.CellArrays = [
         "fvf",
         "mesh_mask",
@@ -105,7 +130,7 @@ def main():
 
     slice_mask = Slice(Input=reader)
     slice_mask.SliceType = "Plane"
-    slice_mask.SliceType.Origin = [2.0, 0.0, 0.0]
+    slice_mask.SliceType.Origin = [2.0, 0.0, z_mid]
     slice_mask.SliceType.Normal = [0.0, 0.0, 1.0]
     mask_view = new_view()
     mask_display = Show(slice_mask, mask_view)
@@ -134,7 +159,7 @@ def main():
     mesh_cells_filter.UpperThreshold = 1.0
     mesh_slice = Slice(Input=mesh_cells_filter)
     mesh_slice.SliceType = "Plane"
-    mesh_slice.SliceType.Origin = [2.0, 0.0, 0.0]
+    mesh_slice.SliceType.Origin = [2.0, 0.0, z_mid]
     mesh_slice.SliceType.Normal = [0.0, 0.0, 1.0]
     wall_cells_filter = Threshold(Input=reader)
     wall_cells_filter.Scalars = ["CELLS", "wall_vf"]
@@ -142,7 +167,7 @@ def main():
     wall_cells_filter.UpperThreshold = 0.5
     wall_slice = Slice(Input=wall_cells_filter)
     wall_slice.SliceType = "Plane"
-    wall_slice.SliceType.Origin = [2.0, 0.0, 0.0]
+    wall_slice.SliceType.Origin = [2.0, 0.0, z_mid]
     wall_slice.SliceType.Normal = [0.0, 0.0, 1.0]
     geometry_view = new_view()
     mesh_display = Show(mesh_slice, geometry_view)
@@ -160,7 +185,7 @@ def main():
     if pressure:
         pressure_slice = Slice(Input=reader)
         pressure_slice.SliceType = "Plane"
-        pressure_slice.SliceType.Origin = [2.0, 0.0, 0.0]
+        pressure_slice.SliceType.Origin = [2.0, 0.0, z_mid]
         pressure_slice.SliceType.Normal = [0.0, 0.0, 1.0]
         pressure_view = new_view()
         pressure_display = Show(pressure_slice, pressure_view)
@@ -177,7 +202,7 @@ def main():
     if velocity:
         velocity_slice = Slice(Input=reader)
         velocity_slice.SliceType = "Plane"
-        velocity_slice.SliceType.Origin = [2.0, 0.0, 0.0]
+        velocity_slice.SliceType.Origin = [2.0, 0.0, z_mid]
         velocity_slice.SliceType.Normal = [0.0, 0.0, 1.0]
         velocity_view = new_view()
         velocity_display = Show(velocity_slice, velocity_view)

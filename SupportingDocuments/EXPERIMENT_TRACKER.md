@@ -1,6 +1,6 @@
 # Wind Tunnel Experiment Tracker
 
-Last reviewed: 2026-11-15
+Last reviewed: 2026-12-07
 
 ## Purpose
 
@@ -22,8 +22,10 @@ The preferred calibration experiment is a paired empty/filled measurement in whi
 | Cross-sectional shape | Rod-like, bulging in both directions | Confirmed 2026-11-06 |
 | Separator width | `2 mm` or approximately `0.079 in` | Confirmed 2026-11-06 |
 | Separator construction | Solid thermo-sealed line | Reported 2026-11-06; airtightness still awaiting confirmation |
-| Filled thickness for `0.3 g` | Pending measurement | Samantha planned measurement for 2026-11-09 |
-| Fully packed thickness | Pending measurement | Planned with fully packed run |
+| Filled thickness for `0.3 g` (normal pack, Nov 5 series) | `2.032 mm` (`0.080 in`) maximum, tapering to the seals | FlexDAC slides 2026-12-03 |
+| Fully packed total fill | `5 g` (about `0.625 g` per pocket if split evenly over 8) | Reported by Ramesh, relayed 2026-12-07 |
+| Fully packed maximum stick thickness | `3.810 mm` (`0.150 in`), calipers | Reported by Ramesh, relayed 2026-12-07 |
+| Fully packed thickness near seals | About `3.175 mm` (`0.125 in`); "tapers to all seals (ends and sides)"; the slide sketch shows lens-shaped pockets pinching to the seal lines | Reported by Ramesh; slides 2026-12-03; the exact profile at the seal is not reported |
 | Sorbent per pocket in existing run | Approximately `0.3 g` | Reported 2026-11-05 |
 | Nominal total sorbent | Approximately `2.4 g` | Derived from 8 pockets x `0.3 g` |
 | Sorbent | Unexchanged Purolite A501P, chloride form | Reported 2026-11-05 |
@@ -38,6 +40,7 @@ These configurations must remain separate until the spreadsheet and photographs 
 | `MT125_TWO_LAYER` | Two MT125 polyester layers | `125 micrometre`, `32.98%` open; 29 pressure-drop points from `0.1-2.9 m/s` | Assembly evidence only; lacks matched blank and metadata |
 | `CMS25_STICK_03G` | Eight-stick CMS25 nylon packet | `25 micrometre`, `12.02%` open; approximately `0.3 g` per pocket; visibly underfilled/uneven | Proof-of-concept only until spreadsheet, blank pairing, and thickness arrive |
 | `FILTER40_PACKED` | Packed-bead packet using a `40-micrometre` filter | Mentioned by Ramesh; likely distinct from CMS25 | Cannot use until run mapping and data arrive |
+| `STICK_FULL_5G` | Eight-stick packet, fully packed, `5 g` total | Max thickness `3.810 mm`, about `3.175 mm` near seals; 26 points 0-0.25 m/s, `dp = 164.23 U` Pa (R^2 0.998) | Received 2026-12-07 (`fully_packed_2026-12-01/`); mesh identity and blank pairing still to confirm |
 | `EMPTY_FRAME` | Frame without packet resistance | Reported completed | Spreadsheet and exact pairing missing |
 | `FILTER_ONLY` | One filter/mesh without packed beads | Reported completed | Mesh identity and spreadsheet mapping missing |
 
@@ -51,7 +54,7 @@ The labels above are project tracking labels, not names supplied by the experime
 | 1 | Same defined aperture filled with beads | Isolate bead resistance by subtracting the paired empty fixture | Proposed; experimental feasibility awaiting response |
 | 2 | Empty eight-stick packet | Measure mesh, seals, and stick structure without sorbent | Suggested by Justin; Samantha plans to run |
 | 2 | Existing eight-stick packet at `0.3 g` per pocket | Preserve comparison to the completed underfilled case | Existing data referenced but spreadsheet missing |
-| 2 | Fully packed eight-stick packet | Establish thickness and pressure drop for a repeatable filled geometry | Samantha plans to prepare and measure |
+| 2 | Fully packed eight-stick packet | Establish thickness and pressure drop for a repeatable filled geometry | Done: `5 g`, `3.175-3.810 mm`, `dp = 164.23 U` Pa; fit in `fully_packed_2026-12-01/fully_packed_fit.md` |
 | 3 | Higher-humidity packet run | Test whether wet-bead swelling changes packet thickness and pressure drop | Beads confirmed to swell; tunnel humidity capability pending |
 | 3 | Flow-parallel packet configuration | Validate later operating orientation and bypass channels | Later system-design experiment, not current calibration |
 
@@ -99,6 +102,10 @@ described as an isolated bead permeability.
 
 ## CFD mapping
 
+**2026-12-07 calibration implication.** The Nov 5 alpha (`1.359e-9 m^2`, CFD `1.359e-7`) assumed a `10.5 mm` thickness, but the normal pack it came from is only `2.032 mm` thick. Every close-up CFD run so far is therefore 3-5 times too permeable for either packet. The fully packed fit (`dp = 164.23 U` Pa) gives effective alpha `3.5-4.2e-10 m^2` (1D slab). The CFD alpha must be recalibrated by matching the CFD drop to the measured 32.8 Pa at 0.2 m/s, with the mesh treated separately if its identity is confirmed.
+
+**2026-12-07 geometry implication (fully packed `5 g` packet).** The close-up CFD currently models each stick as an ellipse `6.0 mm` thick (x) and `10.5 mm` tall, tapering to zero thickness where it touches the separator. The measured packet is thinner, `3.81 mm` at most and about `3.18 mm` near the seals, so it is fuller than an ellipse over most of its height. The slide sketch, however, shows each pocket pinching to the seal line. A short pinch zone with thin porous material next to each seal is therefore likely, and it is the feature that produced the separator jets in the G1 tests. The provisional `tapered` runs (flat ends at `3.175 mm`) omit the pinch and are a lower bound on near-seal flow. A pinched profile, for example a superellipse through `3.81 mm` at the centre and `3.175 mm` near the seal, would be the matching upper case. Needed from the experiment: the distance from the seal at which `3.175 mm` was measured, and the end profile.
+
 - Use the defined-aperture paired experiment to fit porous coefficients with the simplest supported geometry.
 - Use the empty and fully packed stick packets to validate explicit pocket geometry after calibration.
 - Treat the underfilled `0.3 g` packet as an uneven-fill sensitivity case if its geometry can be reconstructed.
@@ -109,6 +116,10 @@ described as an isolated bead permeability.
 - Treat the later flow-parallel assembly with upper and lower bypass passages as a separate model.
 
 ## Open actions
+
+- **Ramesh:** state which mesh the fully packed (`5 g`) packet uses (MT40, CMS25 or other) and whether a matching empty-packet run exists.
+- **Ramesh/Samantha:** state where the `3.175 mm` near-seal thickness was measured (distance from the seal line), and describe the stick end profile at the seal (rounded, tapered or squared). This sets the CFD end shape.
+- **Ramesh/Samantha:** confirm the separator (seal) depth in the flow direction relative to the stick thickness.
 
 - **Samantha:** confirm whether the `2 mm` thermo-sealed lines are airtight.
 - **Samantha:** provide filled thickness for the `0.3 g` packet and the fully packed packet.
@@ -128,3 +139,4 @@ described as an isolated bead permeability.
 - `PhysicalMeasurments/Pressure Drop of Filter.xlsx`
 - `PhysicalMeasurments/pressure_drop_filter_2026-11-05_raw.csv`
 - `PhysicalMeasurments/nov5_packed_filter_fit.md`
+- `PhysicalMeasurments/fully_packed_2026-12-01/` (raw CSV and fit committed; workbook, slides, photos and email kept local)

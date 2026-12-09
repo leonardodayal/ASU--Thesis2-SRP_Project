@@ -114,6 +114,15 @@ git push -u origin feature/convergence-horizon
 # merge, verify main, then delete the branch
 ```
 
+## 7. Label Plots in Physical Units
+
+**Every figure must show its scale in physical units.**
+
+- Show lengths in mm, velocity in m/s, and pressure in Pa on axes, rulers, colorbars and captions. Do not show nondimensional `x*`, `u*`, `p*`.
+- Convert with `L_ref = 0.10 m` (1 model unit = 100 mm), `U_ref = 0.20 m/s`, and `Δp = Δp* ρ_ref U_ref²` with `ρ_ref = 1.204 kg/m³` (1 unit of `p*` = 0.04816 Pa).
+- Mark provisional dimensions as provisional in the caption.
+- When an existing plotting script still uses model units, convert it the next time it is used to make figures.
+
 ---
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
