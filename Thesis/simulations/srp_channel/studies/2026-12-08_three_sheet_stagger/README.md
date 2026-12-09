@@ -16,8 +16,11 @@ Built from `2216db7` in a separate Sol scratch clone. All three inputs ran 100 s
 
 Layout plot: `render_sheet_layout.py` (mm and m/s), output in ignored `paraview_data/smoke_layout.png`.
 
-## Open inputs before production
+## Production — 2026-12-08 (submitted)
 
-- Sheet spacing: provisional 10 mm centre to centre (4 mm gap between the 6 mm sticks). Needs the real value.
-- Sheet geometry: original ellipses with full walls (used here) or measured tapered sticks with a flush full seal.
-- Production grid: 768 x 192 x 48 once the high-resolution single-sheet pair (`3420830`/`3420831`) has been checked.
+Spacing 10 mm centre to centre and the original ellipse sheets with full walls, both chosen by the user (the real spacing is still to be confirmed). `input.prod.{aligned,staggered}.{active,control}`: 768 x 192 x 48 on 128 ranks (as the single-sheet high-res pair `3420830`/`3420831`), t* = 1, checkpoints every t* = 0.25, Ensight at t* = 0 and 1 for the active runs. Each layout has its own control, because the staggered seals sit elsewhere. `submit_production.sh` runs the close-up member script, which checks steps, residuals, divergence and mass balance at the end.
+
+| Layout | Active | Control | Net drop |
+|---|---|---|---|
+| aligned | `3433500` | `3433501` | pending |
+| staggered | `3433502` | `3433503` | pending |
