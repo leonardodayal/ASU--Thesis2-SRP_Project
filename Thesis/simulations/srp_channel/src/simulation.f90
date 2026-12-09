@@ -48,6 +48,12 @@ module simulation
    real(WP), target :: split_mfr_sum,split_fraction_sum,flow_maldistribution
    real(WP), target :: sheet_delta_p_sum,stack_sample_delta_p,sheet_delta_p_closure
    logical :: write_ensight
+   ! Checkpoint/restart: each rank saves its U, V, W and P blocks including
+   ! ghost cells (so a restart is bit-for-bit), with t, dt and the step number.
+   ! Geometry, masks and audits are rebuilt from the input on every start.
+   type(event)   :: save_evt
+   logical :: restarted
+   real(WP) :: wallclock_limit
 
    public :: simulation_init,simulation_run,simulation_final
 
@@ -489,7 +495,9 @@ contains
          integer :: mesh_layer_cells
          real(WP) :: sheet_spacing,stack_center_x,sheet_pressure_offset
          real(WP) :: default_sheet_pressure_offset,nominal_rod_area,max_area_error
-         real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area
+         real(WP), dimension(:,:), allocatable :: my_rod_area,rod_area,rod_nominal
+         real(WP) :: rod_pitch,Ly
+         logical :: staggered_sheets,stagger_sheet
          integer, dimension(:,:), allocatable :: my_partial_cells,partial_cells
          character(len=32) :: porous_geometry,lateral_boundary,rod_cross_section
          real(WP) :: rod_edge_thickness,rod_pinch_exponent
@@ -614,6 +622,24 @@ contains
             &  error stop 'Rod fraction samples per direction must be positive'
             if (rod_span.lt.0.0_WP) error stop 'Rod center span must be nonnegative'
             if (sheet_spacing.lt.0.0_WP) error stop 'Sheet spacing must be nonnegative'
+            ! Staggered stacks shift every even-numbered sheet by half the rod
+            ! pitch in y.  With slip y boundaries and Ly equal to n_rods
+            ! pitches, the shifted pattern tiles the cross-section: a half rod
+            ! is centred on each boundary (mirror symmetry) and the seals sit
+            ! behind the rods of the neighbouring sheets.
+            call param_read('Staggered sheets',staggered_sheets,default=.false.)
+            rod_pitch=0.0_WP
+            if (n_rods.gt.1) rod_pitch=rod_span/real(n_rods-1,WP)
+            if (staggered_sheets) then
+               call param_read('Ly',Ly)
+               if (trim(porous_geometry).ne.'stacked_aligned_rods_z'.or.n_sheets.lt.2) &
+               &  error stop 'Staggered sheets require stacked_aligned_rods_z with at least two sheets'
+               if (trim(lateral_boundary).ne.'slip') &
+               &  error stop 'Staggered sheets require Lateral boundary : slip'
+               if (n_rods.lt.2) error stop 'Staggered sheets require at least two rods'
+               if (abs(Ly-real(n_rods,WP)*rod_pitch).gt.1.0e-9_WP*Ly) &
+               &  error stop 'Staggered sheets require Ly equal to Rod count times the rod pitch'
+            end if
             if (mesh_layer_thickness.gt.0.0_WP) then
                mesh_thickness=mesh_layer_thickness
             else
@@ -643,8 +669,10 @@ contains
             allocate(x_sheet_pressure_up(n_sheets),x_sheet_pressure_down(n_sheets))
             allocate(sheet_pressure_up(n_sheets),sheet_pressure_down(n_sheets),&
             &        sheet_delta_p(n_sheets))
-            allocate(my_rod_area(n_rods,n_sheets),rod_area(n_rods,n_sheets))
-            allocate(my_partial_cells(n_rods,n_sheets),partial_cells(n_rods,n_sheets))
+            ! Rod 0 exists only in staggered sheets (the half rod on the lower
+            ! boundary); there rods 0 and n_rods are the two boundary halves.
+            allocate(my_rod_area(0:n_rods,n_sheets),rod_area(0:n_rods,n_sheets))
+            allocate(my_partial_cells(0:n_rods,n_sheets),partial_cells(0:n_rods,n_sheets))
             my_rod_area=0.0_WP; my_partial_cells=0
             ! Each rod is z-directed.  Its x-y cross-section is an ellipse with
             ! streamwise thickness along x and the historical diameter along y.
@@ -659,8 +687,12 @@ contains
                end if
                x_sheet_pressure_up(m)=sheet_x-sheet_pressure_offset
                x_sheet_pressure_down(m)=sheet_x+sheet_pressure_offset
-               do l=1,n_rods
-                  if (n_rods.eq.1) then
+               stagger_sheet=staggered_sheets.and.mod(m,2).eq.0
+               do l=0,n_rods
+                  if (l.eq.0.and..not.stagger_sheet) cycle
+                  if (stagger_sheet) then
+                     rod_y=-0.5_WP*rod_span+(real(l,WP)-0.5_WP)*rod_pitch
+                  else if (n_rods.eq.1) then
                      rod_y=0.0_WP
                   else
                      rod_y=-0.5_WP*rod_span+real(l-1,WP)*rod_span/real(n_rods-1,WP)
@@ -743,9 +775,9 @@ contains
             ! another.  Keep the total resistive fraction of a cell at most 1;
             ! the bead takes precedence.
             chi_mesh=min(chi_mesh,1.0_WP-chi_p)
-            call MPI_ALLREDUCE(my_rod_area,rod_area,n_rods*n_sheets,&
+            call MPI_ALLREDUCE(my_rod_area,rod_area,(n_rods+1)*n_sheets,&
             &  MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
-            call MPI_ALLREDUCE(my_partial_cells,partial_cells,n_rods*n_sheets,&
+            call MPI_ALLREDUCE(my_partial_cells,partial_cells,(n_rods+1)*n_sheets,&
             &  MPI_INTEGER,MPI_SUM,cfg%comm,ierr)
             if (trim(rod_cross_section).eq.'rectangle') then
                nominal_rod_area=rod_thickness*rod_diameter
@@ -761,7 +793,16 @@ contains
                nominal_rod_area=acos(-1.0_WP)*(0.5_WP*rod_thickness)*&
                &                              (0.5_WP*rod_diameter)
             end if
-            max_area_error=maxval(abs(100.0_WP*(rod_area/nominal_rod_area-1.0_WP)))
+            ! Expected area of each rod inside the domain: boundary halves of
+            ! staggered sheets carry half; rod 0 of other sheets does not exist.
+            allocate(rod_nominal(0:n_rods,n_sheets))
+            rod_nominal=nominal_rod_area; rod_nominal(0,:)=0.0_WP
+            if (staggered_sheets) then
+               rod_nominal(0,2:n_sheets:2)=0.5_WP*nominal_rod_area
+               rod_nominal(n_rods,2:n_sheets:2)=0.5_WP*nominal_rod_area
+            end if
+            max_area_error=maxval(abs(100.0_WP*(rod_area/max(rod_nominal,tiny(1.0_WP))-1.0_WP)),&
+            &                     mask=rod_nominal.gt.0.0_WP)
             write(message,'("Porous mask audit: maximum rod-area error = ",es12.5," percent")') &
             &  max_area_error
             call log(trim(message))
@@ -770,10 +811,11 @@ contains
                &    action='write')
                write(iunit,'(a)') 'sheet,rod,nominal_area,represented_area,error_percent,partial_cells'
                do m=1,n_sheets
-                  do l=1,n_rods
+                  do l=0,n_rods
+                     if (rod_nominal(l,m).le.0.0_WP) cycle
                      write(iunit,'(i0,",",i0,3(",",es24.16),",",i0)') m,l,&
-                     &  nominal_rod_area,rod_area(l,m),&
-                     &  100.0_WP*(rod_area(l,m)/nominal_rod_area-1.0_WP),&
+                     &  rod_nominal(l,m),rod_area(l,m),&
+                     &  100.0_WP*(rod_area(l,m)/rod_nominal(l,m)-1.0_WP),&
                      &  partial_cells(l,m)
                   end do
                end do
@@ -804,7 +846,7 @@ contains
                &  sum(rod_area),porous_area,mesh_thickness
                close(iunit)
             end if
-            deallocate(my_rod_area,rod_area,my_partial_cells,partial_cells)
+            deallocate(my_rod_area,rod_area,rod_nominal,my_partial_cells,partial_cells)
          case default
             error stop 'Unknown porous geometry'
          end select
@@ -843,6 +885,27 @@ contains
          call initialize_flow_split()
       end block create_flow_solver
 
+      ! Restart from a checkpoint if one is named; otherwise prepare one.
+      perform_restart: block
+         use string,   only: str_medium
+         use filesys,  only: makedir,isdir
+         character(len=str_medium) :: filename
+         save_evt=event(time=time,name='Restart output')
+         call param_read('Restart output period',save_evt%tper,default=0.0_WP)
+         call param_read('Max wallclock time',wallclock_limit,default=huge(1.0_WP))
+         call param_read('Restart from',filename,default='')
+         restarted=len_trim(filename).gt.0
+         if (cfg%amRoot) then
+            if (.not.isdir('restart')) call makedir('restart')
+         end if
+         if (restarted) then
+            call read_restart(trim(filename))
+            time%told=time%t-time%dt
+            call fs%interp_vel(Ui,Vi,Wi)
+            call fs%get_div()
+         end if
+      end block perform_restart
+
       call param_read('Write Ensight output',write_ensight,default=.true.)
       if (write_ensight) then
          ens_out=ensight(cfg=cfg,name='srp_channel')
@@ -860,7 +923,7 @@ contains
       call fs%get_max()
       call update_diagnostics()
 
-      simfile=monitor(cfg%amRoot,'simulation')
+      simfile=monitor(cfg%amRoot,'simulation',restart=restarted)
       call simfile%add_column(time%n,'Timestep number')
       call simfile%add_column(time%t,'Time')
       call simfile%add_column(time%dt,'Timestep size')
@@ -872,9 +935,9 @@ contains
       call simfile%add_column(fs%divmax,'Maximum divergence')
       call simfile%add_column(fs%psolv%it,'Pressure iteration')
       call simfile%add_column(fs%psolv%rerr,'Pressure error')
-      call simfile%write()
+      if (.not.restarted) call simfile%write()
 
-      cflfile=monitor(cfg%amRoot,'cfl')
+      cflfile=monitor(cfg%amRoot,'cfl',restart=restarted)
       call cflfile%add_column(time%n,'Timestep number')
       call cflfile%add_column(time%t,'Time')
       call cflfile%add_column(fs%CFLc_x,'Convective xCFL')
@@ -883,9 +946,9 @@ contains
       call cflfile%add_column(fs%CFLv_x,'Viscous xCFL')
       call cflfile%add_column(fs%CFLv_y,'Viscous yCFL')
       call cflfile%add_column(fs%CFLv_z,'Viscous zCFL')
-      call cflfile%write()
+      if (.not.restarted) call cflfile%write()
 
-      flowfile=monitor(cfg%amRoot,'flow_balance')
+      flowfile=monitor(cfg%amRoot,'flow_balance',restart=restarted)
       call flowfile%add_column(time%n,'Timestep number')
       call flowfile%add_column(time%t,'Time')
       call flowfile%add_column(mfr_in,'Inlet MFR')
@@ -897,12 +960,12 @@ contains
       call flowfile%add_column(p_upstream,'Upstream sample pressure')
       call flowfile%add_column(p_downstream,'Downstream sample pressure')
       call flowfile%add_column(porous_delta_p,'Sample pressure drop')
-      call flowfile%write()
+      if (.not.restarted) call flowfile%write()
 
       create_split_monitor: block
          integer :: l
          character(len=32) :: label
-         splitfile=monitor(cfg%amRoot,'flow_split')
+         splitfile=monitor(cfg%amRoot,'flow_split',restart=restarted)
          call splitfile%add_column(time%n,'Timestep number')
          call splitfile%add_column(time%t,'Time')
          do l=1,n_flow_bands
@@ -914,14 +977,14 @@ contains
          call splitfile%add_column(split_mfr_sum,'Band MFR sum')
          call splitfile%add_column(split_fraction_sum,'Fraction sum')
          call splitfile%add_column(flow_maldistribution,'MFR coefficient of variation')
-         call splitfile%write()
+         if (.not.restarted) call splitfile%write()
       end block create_split_monitor
 
       if (n_pressure_sheets.gt.0) then
          create_sheet_monitor: block
             integer :: m
             character(len=32) :: label
-            sheetfile=monitor(cfg%amRoot,'sheet_pressure')
+            sheetfile=monitor(cfg%amRoot,'sheet_pressure',restart=restarted)
             call sheetfile%add_column(time%n,'Timestep number')
             call sheetfile%add_column(time%t,'Time')
             do m=1,n_pressure_sheets
@@ -935,13 +998,13 @@ contains
             call sheetfile%add_column(sheet_delta_p_sum,'Sheet pressure-drop sum')
             call sheetfile%add_column(stack_sample_delta_p,'Stack sample pressure drop')
             call sheetfile%add_column(sheet_delta_p_closure,'Sheet pressure-drop closure')
-            call sheetfile%write()
+            if (.not.restarted) call sheetfile%write()
          end block create_sheet_monitor
 
          create_sheet_split_monitor: block
             integer :: l,m
             character(len=32) :: label
-            sheetsplitfile=monitor(cfg%amRoot,'sheet_flow_split')
+            sheetsplitfile=monitor(cfg%amRoot,'sheet_flow_split',restart=restarted)
             call sheetsplitfile%add_column(time%n,'Timestep number')
             call sheetsplitfile%add_column(time%t,'Time')
             do m=1,n_pressure_sheets
@@ -958,7 +1021,7 @@ contains
                write(label,'("Sheet ",i0," MFR CV")') m
                call sheetsplitfile%add_column(sheet_flow_maldistribution(m),trim(label))
             end do
-            call sheetsplitfile%write()
+            if (.not.restarted) call sheetsplitfile%write()
          end block create_sheet_split_monitor
       end if
    end subroutine simulation_init
@@ -1092,8 +1155,74 @@ contains
             call sheetfile%write()
             call sheetsplitfile%write()
          end if
+
+         ! Checkpoint on schedule and at the end, and stop cleanly (with a
+         ! checkpoint) before the batch wall-time limit.
+         check_wallclock: block
+            use mpi_f08,  only: MPI_BCAST,MPI_LOGICAL
+            use parallel, only: wtinit,parallel_time
+            logical :: out_of_time
+            integer :: ierr
+            out_of_time=.false.
+            if (cfg%amRoot) out_of_time=parallel_time()-wtinit.ge.wallclock_limit
+            call MPI_BCAST(out_of_time,1,MPI_LOGICAL,0,cfg%comm,ierr)
+            ! Also checkpoint the final state, so a finished run can be extended.
+            if (save_evt%occurs().or.out_of_time.or.time%done()) call write_restart()
+            if (out_of_time) then
+               if (cfg%amRoot) print '(a,es12.5)',' Wallclock limit reached; checkpoint written at t = ',time%t
+               exit
+            end if
+         end block check_wallclock
       end do
    end subroutine simulation_run
+
+   !> Write restart/data_<t>/rank_<rank>: t, dt, n and this rank's U, V, W, P
+   !> blocks with ghost cells. Then record the folder in restart/latest so the
+   !> next batch segment knows where to resume.
+   subroutine write_restart
+      use string,  only: str_medium
+      use filesys, only: makedir
+      use mpi_f08, only: MPI_BARRIER
+      implicit none
+      character(len=str_medium) :: timestamp,folder,fname
+      integer :: iunit,ierr
+      write(timestamp,'(es12.5)') time%t
+      folder='restart/data_'//trim(adjustl(timestamp))
+      if (cfg%amRoot) call makedir(trim(folder))
+      call MPI_BARRIER(cfg%comm,ierr)
+      write(fname,'(a,"/rank_",i5.5)') trim(folder),cfg%rank
+      open(newunit=iunit,file=trim(fname),form='unformatted',access='stream',status='replace',action='write')
+      write(iunit) cfg%nproc,cfg%imino_,cfg%imaxo_,cfg%jmino_,cfg%jmaxo_,cfg%kmino_,cfg%kmaxo_
+      write(iunit) time%t,time%dt,time%n
+      write(iunit) fs%U,fs%V,fs%W,fs%P
+      close(iunit)
+      call MPI_BARRIER(cfg%comm,ierr)
+      if (cfg%amRoot) then
+         open(newunit=iunit,file='restart/latest',status='replace',action='write')
+         write(iunit,'(a)') trim(folder)
+         close(iunit)
+      end if
+   end subroutine write_restart
+
+   !> Read a checkpoint written by write_restart with the same decomposition.
+   subroutine read_restart(folder)
+      use string,   only: str_medium
+      use messager, only: die
+      implicit none
+      character(len=*), intent(in) :: folder
+      character(len=str_medium) :: fname
+      integer :: iunit,ierr,nproc
+      integer, dimension(6) :: bounds
+      write(fname,'(a,"/rank_",i5.5)') folder,cfg%rank
+      open(newunit=iunit,file=trim(fname),form='unformatted',access='stream',status='old',action='read',iostat=ierr)
+      if (ierr.ne.0) call die('[read_restart] Cannot open '//trim(fname))
+      read(iunit) nproc,bounds
+      if (nproc.ne.cfg%nproc.or.any(bounds.ne.[cfg%imino_,cfg%imaxo_,cfg%jmino_,cfg%jmaxo_,cfg%kmino_,cfg%kmaxo_])) &
+      &  call die('[read_restart] Checkpoint has a different grid or Partition: '//trim(fname))
+      read(iunit) time%t,time%dt,time%n
+      read(iunit) fs%U,fs%V,fs%W,fs%P
+      close(iunit)
+   end subroutine read_restart
 
    subroutine simulation_final
       implicit none

@@ -30,7 +30,7 @@ contains
       real(WP) :: separator_thickness,separator_depth,separator_y,divider_gib,seal_overlap
       real(WP) :: divider_ylo,divider_yhi,divider_height,requested_height
       character(len=32) :: porous_geometry,lateral_boundary
-      logical :: y_periodic,z_periodic
+      logical :: y_periodic,z_periodic,staggered_sheets,stagger_sheet
       real(WP), dimension(:), allocatable :: x,y,z
       real(WP), dimension(:,:), allocatable :: wall_area
       real(WP) :: vf_floor
@@ -147,6 +147,10 @@ contains
                call param_read('Sheet spacing',sheet_spacing)
                call param_read('Stack center x',stack_center_x)
             end if
+            ! Even-numbered sheets of a staggered stack are shifted by half the
+            ! rod pitch; simulation.f90 validates the layout.  Their seals then
+            ! tile the cross-section at the unshifted rod centres.
+            call param_read('Staggered sheets',staggered_sheets,default=.false.)
             ! Fraction of each x-y cell covered by separators, accumulated
             ! exactly from the (axis-aligned, z-invariant) rectangles.
             allocate(wall_area(cfg%imino_:cfg%imaxo_,cfg%jmino_:cfg%jmaxo_)); wall_area=0.0_WP
@@ -157,8 +161,14 @@ contains
             do m=1,n_sheets
                sheet_x=stack_center_x+(real(m-1,WP)-&
                &       0.5_WP*real(n_sheets-1,WP))*sheet_spacing
+               stagger_sheet=staggered_sheets.and.mod(m,2).eq.0
                do l=0,n_rods
-                  if (l.eq.0) then
+                  if (stagger_sheet) then
+                     separator_y=-0.5_WP*rod_span+real(l,WP)*rod_span/real(n_rods-1,WP)
+                     divider_ylo=max(separator_y-0.5_WP*separator_thickness-seal_overlap,-0.5_WP*Ly)
+                     divider_yhi=min(separator_y+0.5_WP*separator_thickness+seal_overlap, 0.5_WP*Ly)
+                     if (divider_yhi.le.divider_ylo) cycle
+                  else if (l.eq.0) then
                      divider_ylo=-0.5_WP*Ly
                      divider_yhi=-0.5_WP*rod_span-0.5_WP*rod_diameter+seal_overlap
                   else if (l.eq.n_rods) then
