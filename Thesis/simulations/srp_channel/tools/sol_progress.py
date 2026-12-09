@@ -7,8 +7,11 @@ pressure drop against t*, every 100 steps, plus the net drop active - control
 where a pair is given). Pressure is converted to Pa with rho_ref U_ref^2 =
 0.04816 Pa (U_ref = 0.20 m/s). Uses the existing SSH control socket.
 
-Usage: sol_progress.py OUT_DIR LABEL=JOBID [...] [--pair ACTIVE_LABEL,CONTROL_LABEL]
-(the LABEL=JOBID runs get a pressure history for the chart)
+Usage: sol_progress.py OUT_DIR [LABEL=JOBID ...] [--pair ACTIVE_LABEL,CONTROL_LABEL]
+(the LABEL=JOBID runs get a pressure history for the chart). With no LABEL=JOBID,
+the newest batch of started srp jobs (IDs within BATCH_SPAN of the newest, smoke
+tests and queue probes excluded) gets a history, labelled by job name, and every
+NAME-active with a NAME-control in the batch gets a net curve.
 """
 import argparse
 import json
@@ -60,10 +63,28 @@ true  # a job without a run folder yet (still pending) is not an error
 '''
 
 
+BATCH_SPAN = 50   # jobs submitted together get nearly consecutive Slurm IDs
+
+
+def auto_batch(text):
+    """Pick the newest batch of started srp jobs from a first snapshot."""
+    rows = [l.split("|") for l in text.splitlines() if l.startswith("@row|")]
+    started = {r[1]: r[2] for r in rows if int(r[5]) > 0
+               and not r[2].startswith("qprobe") and "smoke" not in r[2]}
+    if not started:
+        return {}, []
+    newest = max(map(int, started))
+    jobs = {j: {"label": n} for j, n in started.items() if int(j) >= newest - BATCH_SPAN}
+    labels = {v["label"] for v in jobs.values()}
+    pairs = [(l, l[:-len("active")] + "control") for l in sorted(labels)
+             if l.endswith("-active") and l[:-len("active")] + "control" in labels]
+    return jobs, pairs
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
-    ap.add_argument("jobs", nargs="+")
+    ap.add_argument("jobs", nargs="*")
     ap.add_argument("--pair")
     a = ap.parse_args()
     jobs = {}
@@ -73,6 +94,12 @@ def main():
 
     text = subprocess.run(SSH, input=REMOTE % " ".join(jobs), capture_output=True,
                           text=True, check=True).stdout
+    pairs = [a.pair.split(",")] if a.pair else []
+    if not jobs:
+        jobs, pairs = auto_batch(text)
+        if jobs:
+            text = subprocess.run(SSH, input=REMOTE % " ".join(jobs), capture_output=True,
+                                  text=True, check=True).stdout
     now = datetime.now(timezone.utc)
     rows, hist = [], []
     for j in jobs.values():
@@ -106,12 +133,12 @@ def main():
     for j in jobs.values():
         hist += [{"run": j["label"], "t_star": t, "drop_pa": round(d * PA, 4)} for _, t, d in j["hist"]]
 
-    if a.pair:
-        act, ctl = a.pair.split(",")
-        by = {j["label"]: {s: d for s, _, d in j["hist"]} for j in jobs.values()}
-        times = {s: t for j in jobs.values() for s, t, _ in j["hist"]}
+    by = {j["label"]: {s: d for s, _, d in j["hist"]} for j in jobs.values()}
+    times = {s: t for j in jobs.values() for s, t, _ in j["hist"]}
+    for act, ctl in pairs:
+        name = "net (active - control)" if len(pairs) == 1 else f"net {act.removesuffix('-active')}"
         for s in sorted(set(by[act]) & set(by[ctl])):
-            hist.append({"run": "net (active - control)", "t_star": times[s],
+            hist.append({"run": name, "t_star": times[s],
                          "drop_pa": round((by[act][s] - by[ctl][s]) * PA, 4)})
 
     meta = [{"label": "sol_progress.py", "value": Path(__file__).read_text(), "type": "code", "lang": "python"},

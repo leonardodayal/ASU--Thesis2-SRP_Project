@@ -46,3 +46,17 @@ Smoke `3465207` (scratch clone of `94a302f` plus these changes, 2026-12-09) pass
 
 Production: `input.flat.{aligned,staggered}.{active,control}` via `submit_flat.sh` (128 ranks, t* = 1, about 3 h each). Net drop = active minus control `flow_balance` sample drop over t* = 0.75-1.
 
+
+### Flat stack results (2026-12-09)
+
+Jobs `3466683`-`3466686` all COMPLETED at t* = 1 (2:07-2:16 h each, 128 ranks) with no pressure-residual misses. Net drop = active minus control `flow_balance` column 11, mean over t* = 0.75-1, 1 p* = 0.04816 Pa:
+
+| Layout | Active (Pa) | Control (Pa) | Net (Pa) | Net, t* 0.5-0.75 / 0.75-0.875 / 0.875-1 (Pa) |
+|---|---|---|---|---|
+| Aligned (`3466683`/`3466684`) | 0.545 | 0.251 | **0.294** | 0.290 / 0.294 / 0.294 |
+| Staggered (`3466685`/`3466686`) | 0.448 | 0.243 | **0.205** | 0.202 / 0.204 / 0.205 |
+
+- Both are level by t* = 1: the last two eighths differ by 0.07% (aligned) and 0.5% (staggered, still creeping up slightly).
+- The flat stack drops about 1/125 of the transverse stack (36.5 Pa): almost all the air goes through the open gaps between the sheets (4 mm between sheets, 2 mm to each wall), not through the sticks. At the stick centres the sticks carry 0.8-1.1% of the flow (aligned) and 0.05-0.5% (staggered); peak speed in the gaps is 0.75-0.84 m/s, about four times the 0.20 m/s inlet.
+- Staggering lowers the net drop by 30% (0.205 against 0.294 Pa). In the aligned stack each gap carries a straight jet past all three sticks; with the middle sheet shifted, the gap jets bend around it and spread towards the walls behind the stack (`figures/flat_stack_streamlines.png`, `render_stack_closeup.py ... --flat`).
+- Archive: `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_sheet_stagger/{datasets,monitors}/flat_*` (fields at t* = 0 and 1 for the active runs, monitors and inputs for the controls); archive now 140 files, 1.6 GB, all passing `SHA256SUMS.txt`. Local copies: ignored `paraview_data/flat_*`.
