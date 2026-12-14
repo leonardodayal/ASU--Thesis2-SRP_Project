@@ -72,3 +72,5 @@ New option `Porous geometry : flat_stacked_rods_x` (`src/simulation.f90`, `src/g
 Inputs `input.xsticks.aligned.{active,control}`: three sheets 10 mm apart (provisional), one stick per 12.5 mm z period between slip z walls (the 2 mm seal is split across them), measured 5 g pinched section (3.81 mm × 10.5 mm, exponent 4.944), 100 mm long with 10 mm tapers (provisional), 0.2 mm sheet, 5 g alpha* 3.849e-8, dt 5e-5, 400x159x64 (dy = 0.189 mm puts every sheet on a cell centre), t* = 1. Smoke: `input.smoke.xsticks` (20 steps) with `smoke.sbatch`; production with `submit_xsticks.sh`.
 
 Local check (FFT build, coarse wall-mode grid, init only): stick volumes within 0.22% of nominal; x-y and z-y slices show the tapered sticks, pinched section and mesh skin. The local FFT build crashes at step 1 for the existing flat-stack smoke input as well, so the run test is the Sol HYPRE smoke.
+
+Sol smoke `4097280` (2026-12-14, 64 ranks at 4x4x4): 20 steps, stick volumes +0.040% from nominal, divergence 3.2e-11, sheets present at y = -10, 0, +10 mm over x = 150-250 mm, about 1.25 s per step. Production runs on one node (64 ranks, 10 h): active `4098799`, control `4098800`.
