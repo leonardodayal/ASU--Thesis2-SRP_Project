@@ -1,6 +1,33 @@
 # Wind Tunnel Experiment Tracker
 
-Last reviewed: 2026-12-07
+Last reviewed: 2026-12-14
+
+## Quick reference (fully packed 5 g packet)
+
+Each value with where it came from and what the CFD uses now. "Provisional" means a modelling assumption that is waiting on the experimental team.
+
+| Quantity | Physical value | Source / status | CFD uses (2026-12-14) |
+|---|---:|---|---:|
+| Packet opening | 100 x 100 mm | Reported 2026-11-05 | 100 mm stick length |
+| Sticks per sheet | 8 | Reported 2026-11-05 | 3 per sheet (across-flow close-up), periodic |
+| Stick pitch | 12.5 mm | Reported 2026-11-05 | 12.5 mm |
+| Seal width | 2 mm | Confirmed 2026-11-06 | 2 mm |
+| Seal thickness (through sheet) | unknown | Asked 2026-12-14 | 0.74 mm, provisional |
+| Seal airtight? | unknown | Asked 2026-11; not answered | solid wall, provisional |
+| Stick max thickness | 3.81 mm | Ramesh, calipers, 2026-12-07 | 3.81 mm |
+| Thickness near seal | about 3.175 mm | Ramesh 2026-12-07; distance from seal not given | arcs close onto the seal; reads 3.175 mm about 2.9 mm from it |
+| Stick cross-section area | not measured | derived | 29.3 mm² ("arcs between walls", decided 2026-12-14) |
+| Sorbent mass | 5 g | Ramesh 2026-12-07; per packet, per stick, moist or dry asked 2026-12-14 | not used yet |
+| Implied packed density | 5 g / (8 x 29.3 mm² x 100 mm) = 0.21 g/cm³ if 5 g is the whole packet | derived gut check; looks low for packed resin, so check once the mass definition and bead density come back | — |
+| Bead density / packed density | unknown | Asked 2026-12-14 | — |
+| Mesh on packed packet | 40 µm filter or CMS25, unconfirmed | Asked 2026-12-14 | — |
+| Mesh thickness | unknown | Asked 2026-12-14 | 0.78 mm porous layer, provisional (likely too thick) |
+| Pressure drop | dp = 164.23 U Pa (R² 0.998), 0-0.25 m/s | `fully_packed_2026-12-01/` | — |
+| Bead permeability alpha | 3.5-4.2e-10 m² (1D slab estimate) | derived 2026-12-07 | 3.85e-10 m²; needs recalibration for the 29.3 mm² shape |
+| Sheet spacing in a stack | not specified | — | 10 mm, provisional |
+| Yellow mount dimensions | unknown | Asked 2026-12-14; needed for the zoomed-out walled model | — |
+
+Questions sent 2026-12-14 (to Samantha and Ramesh): what the 5 g covers, bead density, seal thickness, which mesh and its thickness, yellow mount dimensions. Still unasked: whether the 5 g is moist or dry, and how far from the seal the 3.175 mm reading was taken.
 
 ## Purpose
 
