@@ -74,3 +74,7 @@ Inputs `input.xsticks.aligned.{active,control}`: three sheets 10 mm apart (provi
 Local check (FFT build, coarse wall-mode grid, init only): stick volumes within 0.22% of nominal; x-y and z-y slices show the tapered sticks, pinched section and mesh skin. The local FFT build crashes at step 1 for the existing flat-stack smoke input as well, so the run test is the Sol HYPRE smoke.
 
 Sol smoke `4097280` (2026-12-14, 64 ranks at 4x4x4): 20 steps, stick volumes +0.040% from nominal, divergence 3.2e-11, sheets present at y = -10, 0, +10 mm over x = 150-250 mm, about 1.25 s per step. Production runs on one node (64 ranks, 10 h): active `4098799`, control `4098800`.
+
+## Four-sheet periodic stacks (2026-12-14)
+
+The slip runs above were cancelled. Inputs `input.flat4.{aligned,staggered}.{active,control}` (sticks across the flow, 768x256x32) and `input.xsticks4.{active,control}` (sticks along the flow, 400x256x64) use `Lateral boundary : periodic`, four sheets 10 mm apart (provisional) in a 40 mm y period, and the arcs-between-walls stick shape (`Rod cross section : tapered`, 3.81 mm centre, 0.74 mm edge = seal thickness, provisional; 29.3 mm2). ny must be a power of two for HYPRE PFMG (ny=159 stalled; 128 and 256 converge). Smoke `4112028` (64 ranks): area/volume within 0.005%, divergence about 2e-11, 2.3-2.7 s/step. Production via `submit_four.sh` (64 ranks, 20 h): xsticks4 `4114098`/`4114102`, flat4 aligned `4114100`/`4114103`, flat4 staggered `4114101`/`4114104` (active/control). Per-stick close-ups: `render_stick_closeups.py <ensight dir> <png> [vmax]`.
