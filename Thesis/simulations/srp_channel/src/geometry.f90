@@ -38,6 +38,7 @@ contains
       real(WP), dimension(:,:), allocatable :: wall_area
       real(WP) :: vf_floor
       real(WP) :: rod_length,rod_taper_length,plate_thickness,hy,stick_half,taper,dz_rel,expo,pitch
+      real(WP) :: rod_edge_thickness
       character(len=32) :: rod_cross_section
 
       ! Lx, Ly, and Lz describe the open passage.  In 'wall' mode, extra cells
@@ -259,6 +260,7 @@ contains
                call param_read('Rod cross section',rod_cross_section,default='ellipse')
                call param_read('Rod pinch exponent',expo,default=2.0_WP)
                if (trim(rod_cross_section).eq.'ellipse') expo=2.0_WP
+               call param_read('Rod edge thickness',rod_edge_thickness,default=rod_thickness)
                pitch=0.0_WP
                if (n_rods.gt.1) pitch=rod_span/real(n_rods-1,WP)
                hy=max(0.5_WP*plate_thickness,0.55_WP*minval(cfg%dy(cfg%jmin_:cfg%jmax_)))
@@ -281,6 +283,9 @@ contains
                               if (dz_rel.ge.1.0_WP) cycle
                               if (trim(rod_cross_section).eq.'rectangle') then
                                  stick_half=max(stick_half,0.5_WP*rod_thickness*taper)
+                              else if (trim(rod_cross_section).eq.'tapered') then
+                                 stick_half=max(stick_half,0.5_WP*taper*(rod_edge_thickness+&
+                                 &  (rod_thickness-rod_edge_thickness)*(1.0_WP-dz_rel**2)))
                               else
                                  stick_half=max(stick_half,0.5_WP*rod_thickness*taper*(1.0_WP-dz_rel**expo)**(1.0_WP/expo))
                               end if

@@ -186,17 +186,19 @@ contains
 
    ! Fraction of a 3D cell covered by a streamwise stick centred at (xc,yc,zc):
    ! y-z cross-section with half-thickness ay*taper(x)+pad (y) and half-width
-   ! az+pad (z), a superellipse of exponent expo (2 = ellipse) or a rectangle.
+   ! az+pad (z): a superellipse of exponent expo (2 = ellipse), a rectangle, or
+   ! 'tapered' (parabolic half-thickness from ay at the centre to ay_edge at
+   ! flat ends against the seals, both scaled by the taper).
    ! pad > 0 gives the outer surface of a mesh skin.  Cells cut by the taper
    ! are sampled at 8 x positions.
-   pure function xstick_cell_fraction(xlo,xhi,ylo,yhi,zlo,zhi,xc,yc,zc,ay,az,&
-   &                                  half_length,taper_length,pad,rect,expo,&
+   pure function xstick_cell_fraction(xlo,xhi,ylo,yhi,zlo,zhi,xc,yc,zc,ay,ay_edge,az,&
+   &                                  half_length,taper_length,pad,section,expo,&
    &                                  samples_per_direction) result(fraction)
-      real(WP), intent(in) :: xlo,xhi,ylo,yhi,zlo,zhi,xc,yc,zc,ay,az
+      real(WP), intent(in) :: xlo,xhi,ylo,yhi,zlo,zhi,xc,yc,zc,ay,ay_edge,az
       real(WP), intent(in) :: half_length,taper_length,pad,expo
-      logical, intent(in) :: rect
+      character(len=*), intent(in) :: section
       integer, intent(in) :: samples_per_direction
-      real(WP) :: fraction,xq,ry,body_lo,body_hi
+      real(WP) :: fraction,xq,ry,ry_edge,taper,body_lo,body_hi
       integer :: ii,nxs
       fraction=0.0_WP
       if (xhi.le.xc-half_length-pad.or.xlo.ge.xc+half_length+pad) return
@@ -208,10 +210,14 @@ contains
       do ii=1,nxs
          xq=xlo+(real(ii,WP)-0.5_WP)*(xhi-xlo)/real(nxs,WP)
          if (abs(xq-xc).gt.half_length+pad) cycle
-         ry=ay*xstick_taper(xq,xc,half_length,taper_length)+pad
+         taper=xstick_taper(xq,xc,half_length,taper_length)
+         ry=ay*taper+pad; ry_edge=ay_edge*taper+pad
          if (ry.le.0.0_WP) cycle
-         if (rect) then
+         if (section.eq.'rectangle') then
             fraction=fraction+rectangle_cell_fraction(ylo,yhi,zlo,zhi,yc,zc,ry,az+pad)
+         else if (section.eq.'tapered') then
+            fraction=fraction+tapered_cell_fraction(ylo,yhi,zlo,zhi,yc,zc,ry,ry_edge,az+pad,&
+            &        samples_per_direction)
          else
             fraction=fraction+superellipse_cell_fraction(ylo,yhi,zlo,zhi,yc,zc,ry,az+pad,&
             &        expo,samples_per_direction)
@@ -653,8 +659,6 @@ contains
             if (trim(rod_cross_section).ne.'ellipse'.and.trim(rod_cross_section).ne.'rectangle'.and.&
             &   trim(rod_cross_section).ne.'tapered'.and.trim(rod_cross_section).ne.'pinched') &
             &  error stop 'Rod cross section must be ellipse, rectangle, tapered or pinched'
-            if (flat_stack.and.trim(rod_cross_section).eq.'tapered') &
-            &  error stop 'Flat stacked rods support ellipse, rectangle or pinched cross sections'
             ! pinched: superellipse exponent (2 = ellipse; larger = fuller body
             ! with a shorter pinch to the seal).
             call param_read('Rod pinch exponent',rod_pinch_exponent,default=2.0_WP)
@@ -787,6 +791,12 @@ contains
                         if (trim(rod_cross_section).eq.'rectangle') then
                            cell_fraction=rectangle_cell_fraction(cfg%x(i),cfg%x(i+1),&
                            &  cfg%y(j),cfg%y(j+1),rod_xc,rod_yc,rod_ax,rod_ay)
+                        else if (trim(rod_cross_section).eq.'tapered'.and.flat_stack) then
+                           ! Flat sheet: thickness along y, flat ends along x
+                           ! (the function's axes swapped).
+                           cell_fraction=tapered_cell_fraction(cfg%y(j),cfg%y(j+1),&
+                           &  cfg%x(i),cfg%x(i+1),rod_yc,rod_xc,rod_ay,&
+                           &  0.5_WP*rod_edge_thickness,rod_ax,rod_fraction_samples)
                         else if (trim(rod_cross_section).eq.'tapered') then
                            cell_fraction=tapered_cell_fraction(cfg%x(i),cfg%x(i+1),&
                            &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
@@ -807,6 +817,11 @@ contains
                               outer_fraction=rectangle_cell_fraction(cfg%x(i),cfg%x(i+1),&
                               &  cfg%y(j),cfg%y(j+1),rod_xc,rod_yc,&
                               &  rod_ax+mesh_thickness,rod_ay+mesh_thickness)
+                           else if (trim(rod_cross_section).eq.'tapered'.and.flat_stack) then
+                              outer_fraction=tapered_cell_fraction(cfg%y(j),cfg%y(j+1),&
+                              &  cfg%x(i),cfg%x(i+1),rod_yc,rod_xc,rod_ay+mesh_thickness,&
+                              &  0.5_WP*rod_edge_thickness+mesh_thickness,&
+                              &  rod_ax+mesh_thickness,rod_fraction_samples)
                            else if (trim(rod_cross_section).eq.'tapered') then
                               outer_fraction=tapered_cell_fraction(cfg%x(i),cfg%x(i+1),&
                               &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
@@ -949,14 +964,17 @@ contains
             call param_read('Rod fraction samples per direction',rod_fraction_samples,default=16)
             call param_read('Rod cross section',rod_cross_section,default='ellipse')
             call param_read('Rod pinch exponent',rod_pinch_exponent,default=2.0_WP)
+            call param_read('Rod edge thickness',rod_edge_thickness,default=rod_thickness)
             call param_read('Staggered sheets',staggered_sheets,default=.false.)
             if (staggered_sheets) error stop 'Streamwise sticks do not support staggered sheets'
             select case (trim(rod_cross_section))
             case ('ellipse'); rod_expo=2.0_WP
             case ('pinched'); rod_expo=rod_pinch_exponent
-            case ('rectangle'); rod_expo=0.0_WP
-            case default; error stop 'Streamwise sticks support ellipse, pinched or rectangle'
+            case ('rectangle','tapered'); rod_expo=0.0_WP
+            case default; error stop 'Streamwise sticks support ellipse, pinched, rectangle or tapered'
             end select
+            if (rod_edge_thickness.le.0.0_WP.or.rod_edge_thickness.gt.rod_thickness) &
+            &  error stop 'Rod edge thickness must be in (0, Rod thickness]'
             if (n_rods.lt.1.or.n_sheets.lt.1) error stop 'Rod count and Sheet count must be positive'
             if (rod_diameter.le.0.0_WP.or.rod_thickness.le.0.0_WP.or.rod_length.le.0.0_WP) &
             &  error stop 'Rod diameter, thickness and length must be positive'
@@ -987,14 +1005,15 @@ contains
                         do i=cfg%imino_,cfg%imaxo_
                            inner_fraction=xstick_cell_fraction(cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),&
                            &  cfg%z(k),cfg%z(k+1),stack_center_x,rod_yc,rod_zc,0.5_WP*rod_thickness,&
-                           &  0.5_WP*rod_diameter,0.5_WP*rod_length,rod_taper_length,0.0_WP,&
-                           &  rod_expo.eq.0.0_WP,rod_expo,rod_fraction_samples)
+                           &  0.5_WP*rod_edge_thickness,0.5_WP*rod_diameter,0.5_WP*rod_length,&
+                           &  rod_taper_length,0.0_WP,trim(rod_cross_section),rod_expo,rod_fraction_samples)
                            outer_fraction=inner_fraction
                            if (mesh_thickness.gt.0.0_WP) outer_fraction=xstick_cell_fraction(&
                            &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),cfg%z(k),cfg%z(k+1),&
-                           &  stack_center_x,rod_yc,rod_zc,0.5_WP*rod_thickness,0.5_WP*rod_diameter,&
+                           &  stack_center_x,rod_yc,rod_zc,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_edge_thickness,0.5_WP*rod_diameter,&
                            &  0.5_WP*rod_length,rod_taper_length,mesh_thickness,&
-                           &  rod_expo.eq.0.0_WP,rod_expo,rod_fraction_samples)
+                           &  trim(rod_cross_section),rod_expo,rod_fraction_samples)
                            if (i.ge.cfg%imin_.and.i.le.cfg%imax_.and.j.ge.cfg%jmin_.and.&
                            &   j.le.cfg%jmax_.and.k.ge.cfg%kmin_.and.k.le.cfg%kmax_) then
                               my_rod_area(l,m)=my_rod_area(l,m)+inner_fraction*cfg%dx(i)*cfg%dy(j)*cfg%dz(k)
@@ -1016,7 +1035,10 @@ contains
             call MPI_ALLREDUCE(my_partial_cells,partial_cells,(n_rods+1)*n_sheets,MPI_INTEGER,MPI_SUM,cfg%comm,ierr)
             ! Nominal stick volume: cross-section area times (length - taper),
             ! since each linear taper holds half a full-section length.
-            if (rod_expo.eq.0.0_WP) then
+            if (trim(rod_cross_section).eq.'tapered') then
+               nominal_rod_area=rod_diameter*(rod_edge_thickness+&
+               &  2.0_WP/3.0_WP*(rod_thickness-rod_edge_thickness))
+            else if (rod_expo.eq.0.0_WP) then
                nominal_rod_area=rod_thickness*rod_diameter
             else
                nominal_rod_area=rod_thickness*rod_diameter*&

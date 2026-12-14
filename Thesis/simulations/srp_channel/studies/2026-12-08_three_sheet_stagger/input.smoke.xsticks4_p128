@@ -20,8 +20,8 @@ Porous slab end : 2
 Rod count : 1
 Rod diameter : 0.105
 Rod thickness : 0.0381
-Rod cross section : pinched
-Rod pinch exponent : 4.944
+Rod cross section : tapered
+Rod edge thickness : 0.007407407407407407
 Rod length : 1.0
 Rod taper length : 0.10
 Rod center span : 0
@@ -29,7 +29,7 @@ Rod fraction samples per direction : 16
 Sheet count : 4
 Sheet spacing : 0.1
 Stack center x : 2
-Sheet plate thickness : 0.002
+Sheet plate thickness : 0.007407407407407407
 Mesh layer thickness : 0.0078125
 Mesh linear resistance : 1
 Mesh quadratic resistance : 0

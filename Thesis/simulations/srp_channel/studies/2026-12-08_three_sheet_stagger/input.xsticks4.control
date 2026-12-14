@@ -1,4 +1,4 @@
-# Along-flow (streamwise-stick) four-sheet stack, periodic in y and z (2026-12-14; periodic for close-ups, no-slip walls only for the full-size model): sheets parallel to the flow, 10 mm apart in y (provisional), sticks along x, 100 mm long with 10 mm linear end tapers into a 0.2 mm solid sheet (provisional, mount not modelled); measured 5 g pinched section (3.81 mm x 10.5 mm), one stick per 12.5 mm z period; 5 g alpha; 400x256x64, t* = 1 (control).
+# Along-flow (streamwise-stick) four-sheet stack, periodic in y and z (2026-12-14; periodic for close-ups, no-slip walls only for the full-size model): sheets parallel to the flow, 10 mm apart in y (provisional), sticks along x, 100 mm long with 10 mm linear end tapers into a 0.74 mm solid sheet/seal (provisional, mount not modelled); measured 5 g section as arcs between walls (3.81 mm centre onto 0.74 mm seal walls, 10.5 mm wide), one stick per 12.5 mm z period; 5 g alpha; 400x256x64, t* = 1 (control).
 Partition : 4 4 4
 nx : 400
 ny : 256
@@ -20,8 +20,8 @@ Porous slab end : 2
 Rod count : 1
 Rod diameter : 0.105
 Rod thickness : 0.0381
-Rod cross section : pinched
-Rod pinch exponent : 4.944
+Rod cross section : tapered
+Rod edge thickness : 0.007407407407407407
 Rod length : 1.0
 Rod taper length : 0.10
 Rod center span : 0
@@ -29,7 +29,7 @@ Rod fraction samples per direction : 16
 Sheet count : 4
 Sheet spacing : 0.1
 Stack center x : 2
-Sheet plate thickness : 0.002
+Sheet plate thickness : 0.007407407407407407
 Mesh layer thickness : 0.0078125
 Mesh linear resistance : 1
 Mesh quadratic resistance : 0

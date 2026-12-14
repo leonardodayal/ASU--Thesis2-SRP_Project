@@ -20,8 +20,8 @@ Porous slab end : 2
 Rod count : 3
 Rod diameter : 0.105
 Rod thickness : 0.0381
-Rod cross section : pinched
-Rod pinch exponent : 4.943897984
+Rod cross section : tapered
+Rod edge thickness : 0.007407407407407407
 Rod fraction samples per direction : 64
 Rod center span : 0.25
 Sheet count : 4
