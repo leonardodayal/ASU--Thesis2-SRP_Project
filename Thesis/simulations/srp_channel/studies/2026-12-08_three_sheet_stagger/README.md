@@ -34,7 +34,7 @@ Per-sheet net drops (sheet 1, 2, 3): aligned 252.96, 252.13, 251.76 (12.18, 12.1
 - The `sheet_flow_split` bands are the three walled compartments, so their split is exactly one third behind every sheet in all runs; that monitor cannot show flow shifting between sticks and gaps. That question needs the fields (next step: velocity slices through the stack).
 - Picture: `render_stack_closeup.py` → `figures/stack_closeup_streamlines.png` (u_x at z = 0, t* = 1, equal-flow streamlines): aligned streamlines run straight through; staggered ones weave around the shifted middle sheet.
 
-Fields and monitors: ignored `paraview_data/{aligned,staggered}_{active,control}_*` (active 456-461 MB each, controls 26 MB; restarts left on Sol scratch), archived on the SSD at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_sheet_stagger/{datasets,monitors}` (74 files, 913 MB, `SHA256SUMS.txt` verified 2026-12-09).
+Fields and monitors: ignored `paraview_data/{aligned,staggered}_{active,control}_*` (active 456-461 MB each, controls 26 MB; restarts left on Sol scratch), archived on the SSD at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/2026-12-08_three_sheet_stagger/production/` (one folder per run with its own `SHA256SUMS.txt`; layout since 2026-12-14, first verified 2026-12-09).
 
 ## Flat stack — 2026-12-09 (the actual design)
 
@@ -59,7 +59,7 @@ Jobs `3466683`-`3466686` all COMPLETED at t* = 1 (2:07-2:16 h each, 128 ranks) w
 - Both are level by t* = 1: the last two eighths differ by 0.07% (aligned) and 0.5% (staggered, still creeping up slightly).
 - The flat stack drops about 1/125 of the transverse stack (36.5 Pa): almost all the air goes through the open gaps between the sheets (4 mm between sheets, 2 mm to each wall), not through the sticks. At the stick centres the sticks carry 0.8-1.1% of the flow (aligned) and 0.05-0.5% (staggered); peak speed in the gaps is 0.75-0.84 m/s, about four times the 0.20 m/s inlet.
 - Staggering lowers the net drop by 30% (0.205 against 0.294 Pa). In the aligned stack each gap carries a straight jet past all three sticks; with the middle sheet shifted, the gap jets bend around it and spread towards the walls behind the stack (`figures/flat_stack_streamlines.png`, `render_stack_closeup.py ... --flat`).
-- Archive: `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_sheet_stagger/{datasets,monitors}/flat_*` (fields at t* = 0 and 1 for the active runs, monitors and inputs for the controls); archive now 140 files, 1.6 GB, all passing `SHA256SUMS.txt`. Local copies: ignored `paraview_data/flat_*`.
+- Archive: `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/2026-12-08_three_sheet_stagger/production/flat_*` (fields at t* = 0 and 1 for the active runs, monitors and inputs for the controls), each run passing its own `SHA256SUMS.txt`; smoke runs are under `smoke_and_timing/`. Local copies: ignored `paraview_data/flat_*`.
 
 ### Tiled view and symmetry check (2026-12-14)
 

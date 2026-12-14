@@ -44,7 +44,7 @@ Inputs and results: `Thesis/simulations/srp_channel/studies/2026-11-30_three_sti
 - Solver verification and the GCI study: `Thesis/simulations/srp_channel/studies/2026-11-11_eight_stick_gci/`
 - Running record: `Thesis/project_execution_log.md`
 - Explanation: `study_guide/jet_study_guide.tex`
-- Archived 3D fields (SSD): `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup/`
+- Archived 3D fields (SSD): `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/2026-11-30_three_stick_closeup/` (reorganized 2026-12-14 into `<category>/<run>_<job>/`; formerly `three_stick_closeup/`)
 
 ## 2. Published methods
 

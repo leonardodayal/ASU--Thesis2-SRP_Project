@@ -23,6 +23,10 @@ def load(run):
     k = int(np.searchsorted(z, 0.0)) - 1
     return x*100, y*100, field("porous_mask")[0][k], field("wall_vf")[0][k], field("velocity", 3)[:, k]
 
+def ens_time(run):
+    """Time t* of the last Ensight step (the one load() reads)."""
+    return float((Path(run) / "ensight" / "srp_channel" / "nga.case").read_text().split("time values:")[1].split()[-1])
+
 U_REF = 0.20  # m/s per model unit of velocity
 X, Y, chi, vf, u = load(sys.argv[1])           # mm, model velocity
 XC, YC = 0.5*(X[1:]+X[:-1]), 0.5*(Y[1:]+Y[:-1])
@@ -45,21 +49,24 @@ inside = [speed[(abs(YC[:, None]-yc) < 4) & (abs(XC[None, :]-xc) < 6) & stick] f
 vmax = float(sys.argv[3]) if len(sys.argv) > 3 else float(np.nanpercentile(np.concatenate(inside), 99))*1.2
 
 fig, axs = plt.subplots(nrow, ncol, figsize=(4.2*ncol, 2.6*nrow), constrained_layout=True, squeeze=False)
-XS = np.linspace(XC[0], XC[-1], XC.size); YS = np.linspace(YC[0], YC[-1], YC.size)
 for a, (xc, yc), s in zip(axs.flat, boxes, inside):
     m = a.pcolormesh(X, Y, np.ma.masked_invalid(speed), cmap="viridis", vmin=0, vmax=vmax, shading="flat")
     a.pcolormesh(X, Y, np.ma.masked_where(fluid, np.ones_like(vf)), cmap="Greys", vmin=0, vmax=1.2, shading="flat")
     a.contour(XC, YC, chi, [0.5], colors="w", linewidths=0.8)
-    a.streamplot(XS, YS, ux, uy, density=2.5, color="w", linewidth=0.4, arrowsize=0.5)
+    # Streamlines on the panel's own window (float64, evenly spaced as streamplot requires).
+    i = np.where(abs(XC-xc) < 8)[0]; j = np.where(abs(YC-yc) < 4.5)[0]
+    XS = np.linspace(float(XC[i[0]]), float(XC[i[-1]]), i.size); YS = np.linspace(float(YC[j[0]]), float(YC[j[-1]]), j.size)
+    a.streamplot(XS, YS, ux[np.ix_(j, i)], uy[np.ix_(j, i)], density=1.5, color="w", linewidth=0.4, arrowsize=0.5)
     a.set_xlim(xc-7, xc+7); a.set_ylim(yc-3.5, yc+3.5); a.set_aspect("equal")
-    a.set_title(f"stick at x = {xc:.1f}, y = {yc:.1f} mm: inside mean {1e3*np.nanmean(s):.2f}, "
-                f"max {1e3*np.nanmax(s):.2f} mm/s", fontsize=8)
+    a.set_title(f"stick at x = {xc:.1f}, y = {yc:.1f} mm\ninside: mean {np.nanmean(s):.4f}, max {np.nanmax(s):.4f} m/s",
+                fontsize=8)
     a.tick_params(labelsize=7)
 for a in axs[-1]: a.set_xlabel("x (mm)", fontsize=8)
 for a in axs[:, 0]: a.set_ylabel("y (mm)", fontsize=8)
 fig.colorbar(m, ax=axs, label="in-plane speed (m/s), clipped", extend="max", shrink=0.6)
-fig.suptitle(f"Flow inside each stick, colour limit {vmax*1e3:.1f} mm/s (inlet 200 mm/s); white outline: stick, "
-             "grey: seal; z = 0, t* = 1\nmeasured 5 g sticks and permeability, 10 mm sheet spacing (provisional)",
+fig.suptitle(f"Flow inside each stick, colour limit {vmax:.4f} m/s (inlet 0.20 m/s); white outline: stick, "
+             f"grey: seal; z = 0, t* = {ens_time(sys.argv[1]):g}\narcs from 3.81 mm onto 0.74 mm seals (provisional), "
+             "5 g permeability, 10 mm sheet spacing (provisional)",
              fontsize=10)
 fig.savefig(sys.argv[2], dpi=150)
 print("vmax m/s", vmax)

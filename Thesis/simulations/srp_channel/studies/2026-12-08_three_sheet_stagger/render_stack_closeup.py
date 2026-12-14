@@ -24,6 +24,10 @@ def load(run):
     k = int(np.searchsorted(z, 0.0)) - 1
     return x*100, y*100, field("porous_mask")[0][k], field("wall_vf")[0][k], field("velocity", 3)[:, k]
 
+def ens_time(run):
+    """Time t* of the last Ensight step (the one load() reads)."""
+    return float((Path(run) / "ensight" / "srp_channel" / "nga.case").read_text().split("time values:")[1].split()[-1])
+
 flat = "--flat" in sys.argv; tile = "--tile" in sys.argv; four = "--four" in sys.argv
 sys.argv = [a for a in sys.argv if a not in ("--flat", "--tile", "--four")]
 def tiled(X, Y, chi, vf, u):
@@ -59,10 +63,10 @@ for a, ((X, Y, chi, vf, u), name) in zip(axs, runs):
     a.set_xlim(*((168, 242) if flat else (178, 232))); a.set_aspect("equal"); a.set_ylabel("y (mm)"); a.set_title(name, fontsize=10)
 if not tile: axs[-1].set_xlabel("x (mm)")
 fig.colorbar(m, ax=axs, label="$u_x$ (m/s)", shrink=0.8)
-fig.suptitle(("Four-sheet stack, periodic in y (40 mm period), sticks across the flow, 3 measured 5 g sticks per sheet, "
-              "10 mm spacing (provisional), 768×256×32" if four else
+fig.suptitle(("Four-sheet stack, periodic in y (40 mm period), sticks across the flow, 3 sticks per sheet\n"
+              "arcs from 3.81 mm onto 0.74 mm seals (provisional), 10 mm spacing (provisional), 768×256×32" if four else
               "Flat three-sheet stack (sheets parallel to the flow), 3 sticks per sheet, 10 mm spacing (provisional), 768×160×48"
-              if flat else "Three-sheet stack, 10 mm spacing (provisional), 768×192×48") + ", z = 0, t* = 1, inlet 0.20 m/s\n"
+              if flat else "Three-sheet stack, 10 mm spacing (provisional), 768×192×48") + f", z = 0, t* = {ens_time(sys.argv[1]):g}, inlet 0.20 m/s\n"
              "Streamlines: equal flow between neighbours (closer = faster); grey: solid seals; black outline: sticks"
              + (f"\nSimulated domain between the dashed lines (y = {Y[0] + (Y[-1] - Y[0])/3:.0f} to "
                 f"{Y[-1] - (Y[-1] - Y[0])/3:.0f} mm); copies above and below show the repeating stack" if tile else ""),

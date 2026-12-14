@@ -137,7 +137,7 @@ Submit on Sol from this directory with `./submit_hires.sh` (128 ranks, 3-day lim
 
 ## Durable data
 
-Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/three_stick_closeup` when that SSD is mounted. If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.
+Verified generated data are archived at `/Volumes/AppleONLY/ThesisData/ASU--Thesis2-SRP_Project/2026-11-30_three_stick_closeup/<category>/<run>_<job>/` when that SSD is mounted (one folder per run since 2026-12-14; `README.md` at the archive root indexes every run; before that the layout was `three_stick_closeup/{datasets,monitors,figures}`). If it is absent, write to the Git-ignored local `paraview_data` tree and synchronize later. The 2026-11-30 archive contains 91 files and an independently verified `SHA256SUMS.txt`; do not commit the generated fields to Git.
 
 2026-12-07 archive update (archive now 862 files, 1.7 GB, every file passes `SHA256SUMS.txt`; new copies also verified against the local sources):
 - `datasets/` (full Ensight fields):
