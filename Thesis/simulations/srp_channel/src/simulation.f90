@@ -168,6 +168,58 @@ contains
       end if
    end function superellipse_cell_fraction
 
+   ! Thickness scale of a streamwise ('flat_stacked_rods_x') stick at x: 1 over
+   ! the body, falling linearly to 0 over the taper length at each end, where
+   ! the stick flattens into the sheet.
+   pure real(WP) function xstick_taper(x,xc,half_length,taper_length)
+      real(WP), intent(in) :: x,xc,half_length,taper_length
+      real(WP) :: d
+      d=abs(x-xc)
+      if (d.ge.half_length) then
+         xstick_taper=0.0_WP
+      else if (taper_length.le.0.0_WP.or.d.le.half_length-taper_length) then
+         xstick_taper=1.0_WP
+      else
+         xstick_taper=(half_length-d)/taper_length
+      end if
+   end function xstick_taper
+
+   ! Fraction of a 3D cell covered by a streamwise stick centred at (xc,yc,zc):
+   ! y-z cross-section with half-thickness ay*taper(x)+pad (y) and half-width
+   ! az+pad (z), a superellipse of exponent expo (2 = ellipse) or a rectangle.
+   ! pad > 0 gives the outer surface of a mesh skin.  Cells cut by the taper
+   ! are sampled at 8 x positions.
+   pure function xstick_cell_fraction(xlo,xhi,ylo,yhi,zlo,zhi,xc,yc,zc,ay,az,&
+   &                                  half_length,taper_length,pad,rect,expo,&
+   &                                  samples_per_direction) result(fraction)
+      real(WP), intent(in) :: xlo,xhi,ylo,yhi,zlo,zhi,xc,yc,zc,ay,az
+      real(WP), intent(in) :: half_length,taper_length,pad,expo
+      logical, intent(in) :: rect
+      integer, intent(in) :: samples_per_direction
+      real(WP) :: fraction,xq,ry,body_lo,body_hi
+      integer :: ii,nxs
+      fraction=0.0_WP
+      if (xhi.le.xc-half_length-pad.or.xlo.ge.xc+half_length+pad) return
+      if (abs(0.5_WP*(ylo+yhi)-yc)-0.5_WP*(yhi-ylo).ge.ay+pad) return
+      if (abs(0.5_WP*(zlo+zhi)-zc)-0.5_WP*(zhi-zlo).ge.az+pad) return
+      body_lo=xc-half_length+taper_length; body_hi=xc+half_length-taper_length
+      nxs=8
+      if (xlo.ge.body_lo.and.xhi.le.body_hi) nxs=1
+      do ii=1,nxs
+         xq=xlo+(real(ii,WP)-0.5_WP)*(xhi-xlo)/real(nxs,WP)
+         if (abs(xq-xc).gt.half_length+pad) cycle
+         ry=ay*xstick_taper(xq,xc,half_length,taper_length)+pad
+         if (ry.le.0.0_WP) cycle
+         if (rect) then
+            fraction=fraction+rectangle_cell_fraction(ylo,yhi,zlo,zhi,yc,zc,ry,az+pad)
+         else
+            fraction=fraction+superellipse_cell_fraction(ylo,yhi,zlo,zhi,yc,zc,ry,az+pad,&
+            &        expo,samples_per_direction)
+         end if
+      end do
+      fraction=fraction/real(nxs,WP)
+   end function xstick_cell_fraction
+
    function left_of_domain(pg,i,j,k) result(isIn)
       use pgrid_class, only: pgrid
       class(pgrid), intent(in) :: pg
@@ -502,6 +554,7 @@ contains
          integer, dimension(:,:), allocatable :: my_partial_cells,partial_cells
          character(len=32) :: porous_geometry,lateral_boundary,rod_cross_section
          real(WP) :: rod_edge_thickness,rod_pinch_exponent
+         real(WP) :: rod_length,rod_taper_length,rod_zc,rod_expo,nominal_volume
          character(len=160) :: message
 
          fs=incomp(cfg=cfg,name='SRP open channel')
@@ -877,6 +930,131 @@ contains
                close(iunit)
             end if
             deallocate(my_rod_area,rod_area,rod_nominal,my_partial_cells,partial_cells)
+         case ('flat_stacked_rods_x')
+            ! Streamwise sticks (2026-12-14): flat sheets parallel to the flow,
+            ! stacked in y (centred on y=0, Sheet spacing apart); each sheet has
+            ! Rod count sticks side by side in z (Rod center span apart), each
+            ! running along x for Rod length around Stack center x.  The y-z
+            ! cross-section is Rod thickness (y) by Rod diameter (z); the
+            ! thickness falls linearly to zero over Rod taper length at both
+            ! ends, so each stick flattens into its sheet.  geometry.f90 adds
+            ! the solid sheet between and beyond the sticks.
+            call param_read('Rod count',n_rods)
+            call param_read('Rod diameter',rod_diameter)
+            call param_read('Rod thickness',rod_thickness)
+            call param_read('Rod length',rod_length)
+            call param_read('Rod taper length',rod_taper_length,default=0.0_WP)
+            call param_read('Rod center span',rod_span,default=0.0_WP)
+            call param_read('Sheet count',n_sheets)
+            call param_read('Sheet spacing',sheet_spacing)
+            call param_read('Stack center x',stack_center_x)
+            call param_read('Rod fraction samples per direction',rod_fraction_samples,default=16)
+            call param_read('Rod cross section',rod_cross_section,default='ellipse')
+            call param_read('Rod pinch exponent',rod_pinch_exponent,default=2.0_WP)
+            call param_read('Staggered sheets',staggered_sheets,default=.false.)
+            if (staggered_sheets) error stop 'Streamwise sticks do not support staggered sheets'
+            select case (trim(rod_cross_section))
+            case ('ellipse'); rod_expo=2.0_WP
+            case ('pinched'); rod_expo=rod_pinch_exponent
+            case ('rectangle'); rod_expo=0.0_WP
+            case default; error stop 'Streamwise sticks support ellipse, pinched or rectangle'
+            end select
+            if (n_rods.lt.1.or.n_sheets.lt.1) error stop 'Rod count and Sheet count must be positive'
+            if (rod_diameter.le.0.0_WP.or.rod_thickness.le.0.0_WP.or.rod_length.le.0.0_WP) &
+            &  error stop 'Rod diameter, thickness and length must be positive'
+            if (rod_taper_length.lt.0.0_WP.or.2.0_WP*rod_taper_length.gt.rod_length) &
+            &  error stop 'Rod taper length must be in [0, Rod length/2]'
+            if (rod_expo.gt.0.0_WP.and.rod_expo.lt.1.0_WP) error stop 'Rod pinch exponent must be at least 1'
+            if (rod_fraction_samples.lt.1) error stop 'Rod fraction samples per direction must be positive'
+            rod_pitch=0.0_WP
+            if (n_rods.gt.1) rod_pitch=rod_span/real(n_rods-1,WP)
+            if (mesh_layer_thickness.gt.0.0_WP) then
+               mesh_thickness=mesh_layer_thickness
+            else
+               mesh_thickness=real(mesh_layer_cells,WP)*minval(cfg%dy(cfg%jmin_:cfg%jmax_))
+            end if
+            if (mesh_thickness.gt.0.0_WP) then
+               mesh_darcy_coeff=mesh_linear_resistance/mesh_thickness
+               mesh_forchheimer_coeff=mesh_quadratic_resistance/mesh_thickness
+            end if
+            allocate(my_rod_area(0:n_rods,n_sheets),rod_area(0:n_rods,n_sheets))
+            allocate(my_partial_cells(0:n_rods,n_sheets),partial_cells(0:n_rods,n_sheets))
+            my_rod_area=0.0_WP; my_partial_cells=0
+            do m=1,n_sheets
+               rod_yc=(real(m-1,WP)-0.5_WP*real(n_sheets-1,WP))*sheet_spacing
+               do l=1,n_rods
+                  rod_zc=-0.5_WP*rod_span+real(l-1,WP)*rod_pitch
+                  do k=cfg%kmino_,cfg%kmaxo_
+                     do j=cfg%jmino_,cfg%jmaxo_
+                        do i=cfg%imino_,cfg%imaxo_
+                           inner_fraction=xstick_cell_fraction(cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),&
+                           &  cfg%z(k),cfg%z(k+1),stack_center_x,rod_yc,rod_zc,0.5_WP*rod_thickness,&
+                           &  0.5_WP*rod_diameter,0.5_WP*rod_length,rod_taper_length,0.0_WP,&
+                           &  rod_expo.eq.0.0_WP,rod_expo,rod_fraction_samples)
+                           outer_fraction=inner_fraction
+                           if (mesh_thickness.gt.0.0_WP) outer_fraction=xstick_cell_fraction(&
+                           &  cfg%x(i),cfg%x(i+1),cfg%y(j),cfg%y(j+1),cfg%z(k),cfg%z(k+1),&
+                           &  stack_center_x,rod_yc,rod_zc,0.5_WP*rod_thickness,0.5_WP*rod_diameter,&
+                           &  0.5_WP*rod_length,rod_taper_length,mesh_thickness,&
+                           &  rod_expo.eq.0.0_WP,rod_expo,rod_fraction_samples)
+                           if (i.ge.cfg%imin_.and.i.le.cfg%imax_.and.j.ge.cfg%jmin_.and.&
+                           &   j.le.cfg%jmax_.and.k.ge.cfg%kmin_.and.k.le.cfg%kmax_) then
+                              my_rod_area(l,m)=my_rod_area(l,m)+inner_fraction*cfg%dx(i)*cfg%dy(j)*cfg%dz(k)
+                              if (inner_fraction.gt.0.0_WP.and.inner_fraction.lt.1.0_WP) &
+                              &  my_partial_cells(l,m)=my_partial_cells(l,m)+1
+                           end if
+                           if (outer_fraction.le.0.0_WP) cycle
+                           vf_open=max(cfg%VF(i,j,k),epsilon(1.0_WP))
+                           chi_p(i,j,k)=max(chi_p(i,j,k),min(1.0_WP,inner_fraction/vf_open))
+                           chi_mesh(i,j,k)=max(chi_mesh(i,j,k),&
+                           &  min(1.0_WP,outer_fraction/vf_open)-min(1.0_WP,inner_fraction/vf_open))
+                        end do
+                     end do
+                  end do
+               end do
+            end do
+            chi_mesh=min(chi_mesh,1.0_WP-chi_p)
+            call MPI_ALLREDUCE(my_rod_area,rod_area,(n_rods+1)*n_sheets,MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
+            call MPI_ALLREDUCE(my_partial_cells,partial_cells,(n_rods+1)*n_sheets,MPI_INTEGER,MPI_SUM,cfg%comm,ierr)
+            ! Nominal stick volume: cross-section area times (length - taper),
+            ! since each linear taper holds half a full-section length.
+            if (rod_expo.eq.0.0_WP) then
+               nominal_rod_area=rod_thickness*rod_diameter
+            else
+               nominal_rod_area=rod_thickness*rod_diameter*&
+               &  gamma(1.0_WP+1.0_WP/rod_expo)**2/gamma(1.0_WP+2.0_WP/rod_expo)
+            end if
+            nominal_volume=nominal_rod_area*(rod_length-rod_taper_length)
+            max_area_error=maxval(abs(100.0_WP*(rod_area(1:n_rods,:)/nominal_volume-1.0_WP)))
+            write(message,'("Porous mask audit: maximum stick-volume error = ",es12.5," percent")') max_area_error
+            call log(trim(message))
+            ! Effective porous volume after walls: chi_p weighted by fluid fraction.
+            my_porous_area=0.0_WP
+            do k=cfg%kmin_,cfg%kmax_
+               do j=cfg%jmin_,cfg%jmax_
+                  do i=cfg%imin_,cfg%imax_
+                     my_porous_area=my_porous_area+chi_p(i,j,k)*cfg%VF(i,j,k)*cfg%dx(i)*cfg%dy(j)*cfg%dz(k)
+                  end do
+               end do
+            end do
+            call MPI_ALLREDUCE(my_porous_area,porous_area,1,MPI_REAL_WP,MPI_SUM,cfg%comm,ierr)
+            if (cfg%amRoot) then
+               open(newunit=iunit,file='monitor/geometry_audit.csv',status='replace',action='write')
+               write(iunit,'(a)') 'sheet,rod,nominal_volume,represented_volume,error_percent,partial_cells'
+               do m=1,n_sheets
+                  do l=1,n_rods
+                     write(iunit,'(i0,",",i0,3(",",es24.16),",",i0)') m,l,nominal_volume,rod_area(l,m),&
+                     &  100.0_WP*(rod_area(l,m)/nominal_volume-1.0_WP),partial_cells(l,m)
+                  end do
+               end do
+               close(iunit)
+               open(newunit=iunit,file='monitor/porous_area_audit.csv',status='replace',action='write')
+               write(iunit,'(a)') 'nominal_volume,mask_volume,effective_volume,mesh_thickness'
+               write(iunit,'(es24.16,3(",",es24.16))') real(n_rods*n_sheets,WP)*nominal_volume,&
+               &  sum(rod_area(1:n_rods,:)),porous_area,mesh_thickness
+               close(iunit)
+            end if
+            deallocate(my_rod_area,rod_area,my_partial_cells,partial_cells)
          case default
             error stop 'Unknown porous geometry'
          end select

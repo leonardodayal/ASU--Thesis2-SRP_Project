@@ -35,6 +35,8 @@ contains
       real(WP), dimension(:), allocatable :: x,y,z
       real(WP), dimension(:,:), allocatable :: wall_area
       real(WP) :: vf_floor
+      real(WP) :: rod_length,rod_taper_length,plate_thickness,hy,stick_half,taper,dz_rel,expo,pitch
+      character(len=32) :: rod_cross_section
 
       ! Lx, Ly, and Lz describe the open passage.  In 'wall' mode, extra cells
       ! outside Ly and Lz provide a periodic padding region.
@@ -229,6 +231,62 @@ contains
                end do
             end do
             if (cfg%amRoot) close(iunit)
+         end if
+         ! Streamwise sticks: each sheet is a thin solid plate (Sheet plate
+         ! thickness in y, at least one cell) over the stick length, present
+         ! wherever the stick is thinner than the plate (the seals between
+         ! sticks and the flattened stick ends), so air cannot cross the
+         ! sheet beside the sticks.
+         call param_read('Porous geometry',porous_geometry,default='slab')
+         if (trim(porous_geometry).eq.'flat_stacked_rods_x') then
+            call param_read('Sheet plate thickness',plate_thickness,default=0.0_WP)
+            if (plate_thickness.gt.0.0_WP) then
+               call param_read('Rod count',n_rods)
+               call param_read('Rod diameter',rod_diameter)
+               call param_read('Rod thickness',rod_thickness)
+               call param_read('Rod length',rod_length)
+               call param_read('Rod taper length',rod_taper_length,default=0.0_WP)
+               call param_read('Rod center span',rod_span,default=0.0_WP)
+               call param_read('Sheet count',n_sheets)
+               call param_read('Sheet spacing',sheet_spacing)
+               call param_read('Stack center x',stack_center_x)
+               call param_read('Rod cross section',rod_cross_section,default='ellipse')
+               call param_read('Rod pinch exponent',expo,default=2.0_WP)
+               if (trim(rod_cross_section).eq.'ellipse') expo=2.0_WP
+               pitch=0.0_WP
+               if (n_rods.gt.1) pitch=rod_span/real(n_rods-1,WP)
+               hy=max(0.5_WP*plate_thickness,0.55_WP*minval(cfg%dy(cfg%jmin_:cfg%jmax_)))
+               do m=1,n_sheets
+                  sheet_y=(real(m-1,WP)-0.5_WP*real(n_sheets-1,WP))*sheet_spacing
+                  do k=cfg%kmino_,cfg%kmaxo_
+                     do j=cfg%jmino_,cfg%jmaxo_
+                        if (abs(cfg%ym(j)-sheet_y).ge.hy) cycle
+                        do i=cfg%imino_,cfg%imaxo_
+                           if (abs(cfg%xm(i)-stack_center_x).ge.0.5_WP*rod_length) cycle
+                           ! Local stick half-thickness (largest over the sticks).
+                           if (abs(cfg%xm(i)-stack_center_x).le.0.5_WP*rod_length-rod_taper_length) then
+                              taper=1.0_WP
+                           else
+                              taper=(0.5_WP*rod_length-abs(cfg%xm(i)-stack_center_x))/rod_taper_length
+                           end if
+                           stick_half=0.0_WP
+                           do l=1,n_rods
+                              dz_rel=abs(cfg%zm(k)-(-0.5_WP*rod_span+real(l-1,WP)*pitch))/(0.5_WP*rod_diameter)
+                              if (dz_rel.ge.1.0_WP) cycle
+                              if (trim(rod_cross_section).eq.'rectangle') then
+                                 stick_half=max(stick_half,0.5_WP*rod_thickness*taper)
+                              else
+                                 stick_half=max(stick_half,0.5_WP*rod_thickness*taper*(1.0_WP-dz_rel**expo)**(1.0_WP/expo))
+                              end if
+                           end do
+                           if (stick_half.ge.hy) cycle
+                           cfg%Gib(i,j,k)=max(cfg%Gib(i,j,k),min(hy-abs(cfg%ym(j)-sheet_y),&
+                           &  0.5_WP*rod_length-abs(cfg%xm(i)-stack_center_x)))
+                        end do
+                     end do
+                  end do
+               end do
+            end if
          end if
          call cfg%calculate_normal()
          if (pressure_solver_name.eq.'HYPRE') then
