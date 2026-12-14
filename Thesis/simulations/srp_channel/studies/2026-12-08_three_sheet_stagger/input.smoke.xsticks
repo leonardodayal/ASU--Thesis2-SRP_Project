@@ -1,5 +1,5 @@
 # Smoke (2026-12-14): streamwise-stick flat stack on the production grid, 20 steps (t* = 1e-3); geometry audits and fields at t* = 0 and 1e-3.
-Partition : 8 4 4
+Partition : 4 4 4
 nx : 400
 ny : 159
 nz : 64

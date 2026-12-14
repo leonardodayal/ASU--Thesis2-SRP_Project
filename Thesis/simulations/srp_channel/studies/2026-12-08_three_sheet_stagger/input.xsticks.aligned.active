@@ -1,5 +1,5 @@
 # Streamwise-stick flat stack (2026-12-14, advisor direction Dec14Meeting.md): three flat sheets parallel to the flow, 10 mm apart in y (provisional); sticks run along x (100 mm long) and their thickness tapers linearly to zero over the last 10 mm at each end (provisional taper), flattening into a 0.2 mm solid sheet; measured 5 g cross-section (pinched, 3.81 mm thick, 10.5 mm wide, 12.5 mm pitch: one stick per 12.5 mm z period with slip z walls); 5 g alpha; mount not modelled (active).
-Partition : 8 4 4
+Partition : 4 4 4
 nx : 400
 ny : 159
 nz : 64
