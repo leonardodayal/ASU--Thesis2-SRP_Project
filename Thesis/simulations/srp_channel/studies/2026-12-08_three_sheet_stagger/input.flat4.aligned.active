@@ -1,0 +1,48 @@
+# Across-flow four-sheet aligned stack, periodic in y and z (2026-12-14; periodic for close-ups, no-slip walls only for the full-size model): sheets parallel to the flow, 10 mm apart in y (provisional), four sheets per 40 mm period so a staggered stack alternates; 3 measured 5 g sticks per sheet along x (pinched, 3.81 mm thick, 10.5 mm along the flow, 12.5 mm pitch), 2 mm seals 0.74 mm deep (thin seal); 5 g alpha; 768x256x32, t* = 1 (active).
+Partition : 4 4 4
+nx : 768
+ny : 256
+nz : 32
+Wall padding cells : 0
+Lateral boundary : periodic
+X origin : 1
+Lx : 2
+Ly : 0.40
+Lz : 0.375
+Density : 1
+Dynamic viscosity : 7.516611296e-4
+Inlet velocity : 1
+Porous permeability : 3.849090031e-8
+Forchheimer coefficient : 0
+Porous geometry : flat_stacked_rods_z
+Porous slab start : 2
+Porous slab end : 2
+Rod count : 3
+Rod diameter : 0.105
+Rod thickness : 0.0381
+Rod cross section : pinched
+Rod pinch exponent : 4.943897984
+Rod fraction samples per direction : 64
+Rod center span : 0.25
+Sheet count : 4
+Sheet spacing : 0.1
+Stack center x : 2
+Staggered sheets : F
+Separator wall thickness : 0.020
+Separator wall depth : 0.007407407407407407
+Mesh layer thickness : 0.0078125
+Mesh linear resistance : 1
+Mesh quadratic resistance : 0
+Sheet pressure offset : 0.05
+Pressure sample upstream : 1.1
+Pressure sample downstream : 2.9
+Flow split plane : 2.9
+Flow split bands : 4
+Pressure iteration : 200
+Pressure tolerance : 1e-10
+Max timestep size : 5e-5
+Max cfl number : 0.8
+Max time : 1
+Write Ensight output : T
+Ensight output period : 0.5
+Restart output period : 0.25

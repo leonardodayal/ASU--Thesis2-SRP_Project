@@ -653,9 +653,8 @@ contains
             if (trim(rod_cross_section).ne.'ellipse'.and.trim(rod_cross_section).ne.'rectangle'.and.&
             &   trim(rod_cross_section).ne.'tapered'.and.trim(rod_cross_section).ne.'pinched') &
             &  error stop 'Rod cross section must be ellipse, rectangle, tapered or pinched'
-            if (flat_stack.and.trim(rod_cross_section).ne.'ellipse'.and.&
-            &   trim(rod_cross_section).ne.'rectangle') &
-            &  error stop 'Flat stacked rods support ellipse or rectangle cross sections only'
+            if (flat_stack.and.trim(rod_cross_section).eq.'tapered') &
+            &  error stop 'Flat stacked rods support ellipse, rectangle or pinched cross sections'
             ! pinched: superellipse exponent (2 = ellipse; larger = fuller body
             ! with a shorter pinch to the seal).
             call param_read('Rod pinch exponent',rod_pinch_exponent,default=2.0_WP)
@@ -794,8 +793,8 @@ contains
                            &  0.5_WP*rod_edge_thickness,0.5_WP*rod_diameter,rod_fraction_samples)
                         else if (trim(rod_cross_section).eq.'pinched') then
                            cell_fraction=superellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
-                           &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,0.5_WP*rod_thickness,&
-                           &  0.5_WP*rod_diameter,rod_pinch_exponent,rod_fraction_samples)
+                           &  cfg%y(j),cfg%y(j+1),rod_xc,rod_yc,rod_ax,rod_ay,&
+                           &  rod_pinch_exponent,rod_fraction_samples)
                         else
                            cell_fraction=ellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
                            &  cfg%y(j),cfg%y(j+1),rod_xc,rod_yc,rod_ax,rod_ay,&
@@ -816,9 +815,8 @@ contains
                               &  0.5_WP*rod_diameter+mesh_thickness,rod_fraction_samples)
                            else if (trim(rod_cross_section).eq.'pinched') then
                               outer_fraction=superellipse_cell_fraction(cfg%x(i),cfg%x(i+1),&
-                              &  cfg%y(j),cfg%y(j+1),sheet_x,rod_y,&
-                              &  0.5_WP*rod_thickness+mesh_thickness,&
-                              &  0.5_WP*rod_diameter+mesh_thickness,rod_pinch_exponent,&
+                              &  cfg%y(j),cfg%y(j+1),rod_xc,rod_yc,&
+                              &  rod_ax+mesh_thickness,rod_ay+mesh_thickness,rod_pinch_exponent,&
                               &  rod_fraction_samples)
                            else
                               outer_fraction=ellipse_cell_fraction(&

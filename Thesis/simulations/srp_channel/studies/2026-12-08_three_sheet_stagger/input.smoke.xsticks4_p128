@@ -1,13 +1,13 @@
-# Smoke (2026-12-14): streamwise-stick flat stack, periodic in y and z, on the production grid, 20 steps (t* = 1e-3); geometry audits and fields at t* = 0 and 1e-3.
-Partition : 4 4 4
+# Smoke (2026-12-14): input.xsticks4.active on the production grid, 20 steps (t* = 1e-3), 128-rank timing copy.
+Partition : 8 4 4
 nx : 400
-ny : 159
+ny : 256
 nz : 64
 Wall padding cells : 0
 Lateral boundary : periodic
 X origin : 1
 Lx : 2
-Ly : 0.30
+Ly : 0.40
 Lz : 0.125
 Density : 1
 Dynamic viscosity : 7.516611296e-4
@@ -26,7 +26,7 @@ Rod length : 1.0
 Rod taper length : 0.10
 Rod center span : 0
 Rod fraction samples per direction : 16
-Sheet count : 3
+Sheet count : 4
 Sheet spacing : 0.1
 Stack center x : 2
 Sheet plate thickness : 0.002
@@ -36,7 +36,7 @@ Mesh quadratic resistance : 0
 Pressure sample upstream : 1.1
 Pressure sample downstream : 2.9
 Flow split plane : 2.9
-Flow split bands : 3
+Flow split bands : 4
 Pressure iteration : 200
 Pressure tolerance : 1e-10
 Max timestep size : 5e-5
