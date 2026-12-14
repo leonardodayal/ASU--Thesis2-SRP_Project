@@ -611,8 +611,8 @@ contains
             &  locator=back_of_domain,face='z',dir=-1,canCorrect=.false.)
             call fs%add_bcond(name='front_slip',type=slip,&
             &  locator=front_of_domain,face='z',dir=+1,canCorrect=.false.)
-         else if (trim(lateral_boundary).ne.'wall') then
-            error stop 'Lateral boundary must be wall or slip'
+         else if (trim(lateral_boundary).ne.'wall'.and.trim(lateral_boundary).ne.'periodic') then
+            error stop 'Lateral boundary must be wall, slip or periodic'
          end if
          call fs%add_bcond(name='inflow', type=dirichlet,&
          &                 locator=left_of_domain,face='x',dir=-1,canCorrect=.false.)

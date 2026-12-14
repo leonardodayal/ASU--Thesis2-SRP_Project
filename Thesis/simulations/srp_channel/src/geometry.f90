@@ -6,6 +6,8 @@
 !>   NGA2 FFT pressure solver requires periodic y and z.
 !> - 'slip' (HYPRE only): y and z are nonperiodic with free-slip boundaries and
 !>   no padding.
+!> - 'periodic' (FFT or HYPRE): y and z are periodic with no walls and no
+!>   padding, for close-ups of one repeating section of a larger stack.
 module geometry
    use ibconfig_class, only: ibconfig
    use precision,      only: WP
@@ -50,6 +52,10 @@ contains
       case ('wall')
          y_periodic=.true.
          z_periodic=.true.
+      case ('periodic')
+         if (npad.ne.0) error stop 'Periodic lateral boundary requires zero wall-padding cells'
+         y_periodic=.true.
+         z_periodic=.true.
       case ('slip')
          if (npad.ne.0) error stop 'Slip lateral boundary requires zero wall-padding cells'
          if (pressure_solver_name.eq.'FFT') error stop &
@@ -57,7 +63,7 @@ contains
          y_periodic=.false.
          z_periodic=.false.
       case default
-         error stop 'Lateral boundary must be wall or slip'
+         error stop 'Lateral boundary must be wall, slip or periodic'
       end select
 
       if (ny.le.2*npad.or.nz.le.2*npad) error stop 'Wall padding leaves no open-channel cells'

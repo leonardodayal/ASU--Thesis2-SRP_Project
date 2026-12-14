@@ -1,0 +1,46 @@
+# Streamwise-stick flat stack, periodic in y and z (2026-12-14, advisor direction Dec14Meeting.md; periodic for the close-up, no-slip walls only for the full-size model): three flat sheets parallel to the flow, 10 mm apart in y (provisional); sticks run along x (100 mm long) and their thickness tapers linearly to zero over the last 10 mm at each end (provisional taper), flattening into a 0.2 mm solid sheet; measured 5 g cross-section (pinched, 3.81 mm thick, 10.5 mm wide, 12.5 mm pitch: one stick per 12.5 mm z period); 5 g alpha; mount not modelled (control).
+Partition : 4 4 4
+nx : 400
+ny : 159
+nz : 64
+Wall padding cells : 0
+Lateral boundary : periodic
+X origin : 1
+Lx : 2
+Ly : 0.30
+Lz : 0.125
+Density : 1
+Dynamic viscosity : 7.516611296e-4
+Inlet velocity : 1
+Porous permeability : 1e30
+Forchheimer coefficient : 0
+Porous geometry : flat_stacked_rods_x
+Porous slab start : 2
+Porous slab end : 2
+Rod count : 1
+Rod diameter : 0.105
+Rod thickness : 0.0381
+Rod cross section : pinched
+Rod pinch exponent : 4.944
+Rod length : 1.0
+Rod taper length : 0.10
+Rod center span : 0
+Rod fraction samples per direction : 16
+Sheet count : 3
+Sheet spacing : 0.1
+Stack center x : 2
+Sheet plate thickness : 0.002
+Mesh layer thickness : 0.0078125
+Mesh linear resistance : 1
+Mesh quadratic resistance : 0
+Pressure sample upstream : 1.1
+Pressure sample downstream : 2.9
+Flow split plane : 2.9
+Flow split bands : 3
+Pressure iteration : 200
+Pressure tolerance : 1e-10
+Max timestep size : 5e-5
+Max cfl number : 0.8
+Max time : 1
+Write Ensight output : F
+Restart output period : 0.25
