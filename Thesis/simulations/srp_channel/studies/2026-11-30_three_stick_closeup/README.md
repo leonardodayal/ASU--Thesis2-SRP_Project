@@ -327,3 +327,7 @@ The first submission (`3369414`-`3369419`) was cancelled: with the production so
 Submitted 2026-12-07 from `bb8de2e`: active `3371133`, control `3371134`.
 
 First `pcg_pfmg` set (`3370664`-`3370669`) leaked flow through the wall ends (frozen wall faces, fixed in `c620bdc`). Fixed set `3372963`-`3372968`: flux share exactly 1/3 per channel; aligned dp/dx error -1.37%/-0.35%/-0.087% (order 2.00); cut +8.6%/+10.2%/-0.24% (staircase snap at G2, cut-cell forcing at G1). `render_wall_fix_proof.py BEFORE AFTER out.png [XMIN XMAX]` draws the before/after contour, streamlines and flow-per-plane check.
+
+## Arcs-between-walls recalibration — 2026-12-14
+
+Inputs `input.meas.arcs.*` (submit `submit_arcs_cal.sh`): the thin-seal measured close-up with the stick closing onto the 0.74 mm seal (`Rod edge thickness : 0.0074074`, 29.3 mm2 per stick; local init area -0.0009%). Pair `4117762`/`4117763` passes `check_ellipse_horizon.py --final-time 0.5`: net p* 526.85 (active 529.46, control 2.61) = 25.4 Pa at 0.2 m/s, -22.6% against 32.8 Pa. alpha* to match (linear rescale, slightly under-corrects): 2.978e-8. The y-refined check `4117764` (ny=150) is pending.

@@ -23,7 +23,7 @@ Each value with where it came from and what the CFD uses now. "Provisional" mean
 | Mesh on packed packet | 40 µm filter or CMS25, unconfirmed | Asked 2026-12-14 | — |
 | Mesh thickness | unknown | Asked 2026-12-14 | 0.78 mm porous layer, provisional (likely too thick) |
 | Pressure drop | dp = 164.23 U Pa (R² 0.998), 0-0.25 m/s | `fully_packed_2026-12-01/` | — |
-| Bead permeability alpha | 3.5-4.2e-10 m² (1D slab estimate) | derived 2026-12-07 | 3.85e-10 m²; needs recalibration for the 29.3 mm² shape |
+| Bead permeability alpha | 3.5-4.2e-10 m² (1D slab estimate) | derived 2026-12-07 | 3.85e-10 m² in the 2026-12-14 production runs; recalibrated for the arcs shape to 2.98e-10 m² (single-sheet CFD 25.4 Pa vs 32.8 Pa, linear rescale; job 4117762/4117763) |
 | Sheet spacing in a stack | not specified | — | 10 mm, provisional |
 | Yellow mount dimensions | unknown | Asked 2026-12-14; needed for the zoomed-out walled model | — |
 
