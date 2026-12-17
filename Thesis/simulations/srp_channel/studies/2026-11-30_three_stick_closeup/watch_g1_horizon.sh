@@ -44,8 +44,10 @@ while IFS='|' read -r id name state elapsed; do
     miss="$(awk 'NR>2 && $11>1e-10 {m++} END {print m+0}' "$run/monitor/simulation")"
     if [ "$state" = RUNNING ] && [ "${step:-0}" -gt 0 ] && [ "${target:-0}" -gt "$step" ]; then
       started="$(stat -c %Y "$run/input")"
-      eta="$(awk -v s="$step" -v T="$target" -v dt="$((now - started))" \
-        'BEGIN {if (dt>0) {r=(T-s)*dt/s; printf "%dh%02dm", r/3600, (r%3600)/60}}')"
+      # A run continued from a checkpoint did not compute the steps before it.
+      first="$(awk -F: '/^Restart from[[:space:]]*:.*data_/ {sub(/.*data_/, "", $2); t=$2+0} /^Max timestep size[[:space:]]*:/ {dt=$2+0} END {printf "%.0f", (dt>0) ? t/dt : 0}' "$run/input")"
+      eta="$(awk -v s="$step" -v T="$target" -v f="$first" -v dt="$((now - started))" \
+        'BEGIN {if (dt>0 && s>f) {r=(T-s)*dt/(s-f); printf "%dh%02dm", r/3600, (r%3600)/60}}')"
     fi
   fi
   note=""

@@ -49,7 +49,8 @@ for a, ((X, Y, chi, vf, u), name) in zip(axs, runs):
     XC, YC = 0.5*(X[1:]+X[:-1]), 0.5*(Y[1:]+Y[:-1])
     XS = np.linspace(float(XC[0]), float(XC[-1]), XC.size); YS = np.linspace(float(YC[0]), float(YC[-1]), YC.size)
     i0 = 2; q = np.concatenate([[0], np.cumsum(np.where(fluid[:, i0], u[0][:, i0], 0)*np.diff(Y))])
-    NL = 180 if tile else 60; ys = np.interp((np.arange(NL)+0.5)/NL*q[-1], q, Y)
+    NL = (168 if four else 180) if tile else 60  # four: even count per sheet, so no seed sits on a stick centreline
+    ys = np.interp((np.arange(NL)+0.5)/NL*q[-1], q, Y)
     seeds = np.column_stack([np.full(NL, XS[i0]), ys])
     us = np.where(fluid, u[0], np.nan); vs = np.where(fluid, u[1], np.nan)
     m = a.pcolormesh(X, Y, ux, cmap="coolwarm", shading="flat", vmin=0, vmax=vmax)
@@ -60,6 +61,7 @@ for a, ((X, Y, chi, vf, u), name) in zip(axs, runs):
     if tile:
         for yb in (Y[0] + (Y[-1] - Y[0])/3, Y[-1] - (Y[-1] - Y[0])/3): a.axhline(yb, color="0.3", ls="--", lw=1)
         a.set_xlabel("x (mm)")
+        if four: a.set_ylim(Y[0] + 2.5, Y[-1] - 2.5)  # streamlines near the outer edges leave the tiled window
     a.set_xlim(*((168, 242) if flat else (178, 232))); a.set_aspect("equal"); a.set_ylabel("y (mm)"); a.set_title(name, fontsize=10)
 if not tile: axs[-1].set_xlabel("x (mm)")
 fig.colorbar(m, ax=axs, label="$u_x$ (m/s)", shrink=0.8)

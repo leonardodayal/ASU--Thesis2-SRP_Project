@@ -78,3 +78,22 @@ Sol smoke `4097280` (2026-12-14, 64 ranks at 4x4x4): 20 steps, stick volumes +0.
 ## Four-sheet periodic stacks (2026-12-14)
 
 The slip runs above were cancelled. Inputs `input.flat4.{aligned,staggered}.{active,control}` (sticks across the flow, 768x256x32) and `input.xsticks4.{active,control}` (sticks along the flow, 400x256x64) use `Lateral boundary : periodic`, four sheets 10 mm apart (provisional) in a 40 mm y period, and the arcs-between-walls stick shape (`Rod cross section : tapered`, 3.81 mm centre, 0.74 mm edge = seal thickness, provisional; 29.3 mm2). ny must be a power of two for HYPRE PFMG (ny=159 stalled; 128 and 256 converge). Smoke `4112028` (64 ranks): area/volume within 0.005%, divergence about 2e-11, 2.3-2.7 s/step. Production via `submit_four.sh` (64 ranks, 20 h): xsticks4 `4114098`/`4114102`, flat4 aligned `4114100`/`4114103`, flat4 staggered `4114101`/`4114104` (active/control). Per-stick close-ups: `render_stick_closeups.py <ensight dir> <png> [vmax]`.
+
+### Four-sheet results (2026-12-15)
+
+Net drop = active minus control `flow_balance` column 11, mean over t* = 0.75-1, 1 p* = 0.04816 Pa, alpha* 3.849e-8:
+
+| Case | Jobs (active/control) | Active (Pa) | Control (Pa) | Net (Pa) | Net, t* 0.75-0.875 / 0.875-1 (Pa) |
+|---|---|---|---|---|---|
+| Along flow (xsticks4) | `4114098`/`4136002` | 0.2023 | 0.1798 | 0.0225 | 0.0225 / 0.0224 |
+| Across flow, aligned | `4114100`/`4114103` | 0.1335 | 0.1163 | 0.0171 | 0.0171 / 0.0172 |
+| Across flow, staggered | `4114101`/`4114104` | 0.1201 | 0.1122 | 0.0079 (not settled) | 0.0072 / 0.0087 |
+
+All six completed t* = 1. The first along-flow control, `4114102`, timed out at t* = 0.786 and is not used. Local copies: ignored `paraview_data/{xsticks4,flat4}_*`, SHA-256 verified; not yet on the SSD.
+
+Staggered extension to t* = 1.5: `extend_staggered.sbatch`, active `4204344`, control `4204345` (completed 2026-12-15): net drop swings between 0.0067 and 0.0088 Pa, mean 0.0071 over t* = 1.25-1.5; flow around the sheets is unchanged from t* = 1, only the wake beyond x = 240 mm varies. Advisor request 2026-12-16: `figures/pres_{staggered,aligned}_closeups_zoom.png` show the flow inside the sticks on a 0-0.5 mm/s scale (averages 0.08-0.27 mm/s per stick, local maximum 1.9 mm/s at the first shifted stick's front tip); they replace the full-scale close-ups in the presentation. `render_presentation_extras.py` makes the images for Justin's slide comments of 2026-12-16: grid graph, 3D and end-on layouts (`pres_3d_*`, `pres_end_view_*`), table of in-stick speeds (sheet average 0.19 aligned, 0.17/0.15 mm/s staggered unshifted/shifted). At most 0.064% (aligned) and 0.040% (staggered) of the air passes through the beads. Figures at t* = 1: `figures/{xsticks4_stack,flat4_aligned_stick_closeups,flat4_stack_streamlines_tiled}.png`.
+
+Presentation versions (2026-12-15): `render_presentation.py` → `figures/pres_*.png` (0-0.54 m/s; stacks blue-to-red, close-ups viridis with white flow lines; staggered close-up panels offset half a stick). The staggered panels use the extended run at t* = 1.5.
+`pres_vertical_velocity.png` (same script) shows u_y in both stacks; `render_presentation_charts.py` makes `pres_thickness_vs_pressure.png` and `pres_bead_mass.png` from the measured values.
+
+`pres_grid_convergence.png` plots the 2026-11-11 eight-stick sequence (10.76, 13.81, 13.50 Pa at 2.08, 1.04, 0.52 mm). That sequence is not monotonic and standard GCI was rejected. The 13.40 Pa fine-mesh estimate and the 0.9% error bar assume second-order accuracy, which the runs do not confirm; the figure does not say so, so state it wherever the figure is used. The supported statement is that the last refinement changed the drop by 2.3%.

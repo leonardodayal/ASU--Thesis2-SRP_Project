@@ -331,3 +331,7 @@ These FFT runs have no step that makes wall cells solid, so a separator blocks f
 | G3 | modelled 0.02; 2 solid rows | modelled 0.01; 1 solid row |
 
 Wall blocking therefore varies non-monotonically with refinement, in addition to the modelled-thickness change on G1/G2. This is a second likely cause of the rejected oscillatory GCI (223.5 / 286.7 / 280.4). HYPRE builds avoid it by making centre-inside cells solid.
+
+## Presentation figure (2026-12-16)
+
+`render_full_packet.py` draws the z-midplane of the G3 field at t* = 3 (`g3_ellipse_t3`, archived on the SSD, checksums match the manifest) in mm and m/s: `figures/pres_full_packet_flow.png`. Early permeability (1.359e-9 m^2) and original ellipse sticks, so its 13.5 Pa is not comparable with the measured 32.8 Pa.
