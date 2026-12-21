@@ -28,3 +28,12 @@
 ## Open question for the next CFD advisor meeting (Marcus)
 
 The measured seal is about 0.076 mm thick (Samantha, 2026-12-15). The close-up calibration grid has 0.37 mm cells across the seal and the four-sheet grid 0.156 mm, so the seal is 0.2-0.5 cells thick. Resolving it with four cells would need about 8 times the cells of the four-sheet runs (ny=2048). How should it be represented: the thinnest solid wall the grid keeps (current choice, 0.74 mm on the close-up grid), a zero-thickness wall on cell faces, or folded into the stick resistance? Is a sensitivity bound acceptable instead of grid refinement?
+
+## Further questions for the advisor meeting (added 2026-12-21)
+
+To decide at the meeting whether they enter the model:
+
+1. **Constant or varying inlet conditions.** The contactor draws outdoor air whose temperature, humidity, CO2 content and pressure change over the day. The Nov 16 direction was constant inlet CO2 and water concentrations. Hydrodynamics change only a few percent (20 to 45 °C: density -8%, viscosity +7%; Phoenix elevation about 97 kPa: density -4%), but humidity drives moisture-swing sorption and the isotherm depends on CO2 partial pressure, not ppm. Because weather changes over hours and air crosses the contactor in under a second, a frozen flow field with time-varying inlet scalars would cover it.
+2. **Air conditions during the wind-tunnel calibration runs** (temperature, humidity, barometric pressure): ask Samantha, so the fitted alpha can be corrected for viscosity.
+3. **Bead ionic form.** The 2026-11-05 packets were chloride-form A501P, which does not sorb CO2; any CO2 test needs bicarbonate-form beads.
+4. **Calibration measurements for a sorption model** (from the literature review, `reports/Moisture swing sorbent kinetics models.md`; no A501 isotherm or rate constant is published): ion-exchange capacity; water isotherm and swelling at 25 and 40 °C; CO2 uptake at about 400, 1000 and 5000 ppm at 15/50/80% RH; step-humidity uptake and release on a bead layer and on a packet; a sealed humid-release test at two chamber volumes.
