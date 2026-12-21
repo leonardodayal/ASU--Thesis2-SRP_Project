@@ -1,6 +1,6 @@
 # Wind Tunnel Experiment Tracker
 
-Last reviewed: 2026-12-15
+Last reviewed: 2026-12-21
 
 ## Quick reference (fully packed 5 g packet)
 
@@ -12,7 +12,7 @@ Each value with where it came from and what the CFD uses now. "Provisional" mean
 | Sticks per sheet | 8 | Reported 2026-11-05 | 3 per sheet (across-flow close-up), periodic |
 | Stick pitch | 12.5 mm | Reported 2026-11-05 | 12.5 mm |
 | Seal width | 2 mm | Confirmed 2026-11-06 | 2 mm |
-| Seal thickness (through sheet) | about 0.003 in = 0.076 mm | Samantha, relayed 2026-12-15; calipers, approximate ("so flat I do not have a great way to measure them") | 0.74 mm, about 10 times too thick; the measured value is half a cell (dy 0.156 mm) in the four-sheet runs |
+| Seal thickness (through sheet) | about 0.003 in = 0.076 mm | Samantha, relayed 2026-12-15; calipers, approximate ("so flat I do not have a great way to measure them") | 0.74 mm in all runs to date, about 10 times too thick; the measured value is half a cell (dy 0.156 mm) in the four-sheet runs. From the 2026-12-21 recalibration (`input.meas.thinedge.*`) the sticks thin onto a 0.076 mm edge, but the seal walls stay 0.74 mm (thinnest wall the close-up grid keeps); representation pending the CFD advisor |
 | Seal airtight? | unknown | Asked 2026-11; not answered | solid wall, provisional |
 | Stick max thickness | 3.81 mm (0.150 in) | Ramesh, calipers, 2026-12-07; repeated by Samantha, relayed 2026-12-15 | 3.81 mm |
 | Thickness near seal | about 3.175 mm (0.125 in) "nearer to seals" | Ramesh 2026-12-07; repeated by Samantha, relayed 2026-12-15; distance from seal still not given | arcs close onto the seal; reads 3.175 mm about 2.9 mm from it |

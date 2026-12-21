@@ -1,5 +1,7 @@
 # Phase 2 Plan: Wind-Driven Contactor Hydrodynamics
 
+2026-12-21: Project end date is 2027-02-28 (`SupportingDocuments/Dec17Meeting.md`). Phase 2 closes with a provisional seal: the measured 0.076 mm seal is below one cell, so it is kept as the thinnest wall the grid holds and stated as a limitation, pending the CFD advisor; no grid-refinement campaign. Remaining Phase 2 work: thin-edge alpha recalibration, then one rerun of the three four-sheet stacks with the new alpha. Adsorption/regeneration work follows.
+
 2026-12-02: G2 mature run is underway; matched 500-iteration sensitivity `3040183` will assess pressure-cap effects. G3 startup passes with `1e-11` tolerance, but mature cost and output strategy require review before submission. Public partition reports a seven-day limit.
 
 ## Goal
