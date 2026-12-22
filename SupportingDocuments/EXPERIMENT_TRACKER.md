@@ -23,7 +23,7 @@ Each value with where it came from and what the CFD uses now. "Provisional" mean
 | Mesh on packed packet | CMS25 | Samantha, relayed 2026-12-15 ("Filled packets are the CMS25 mesh") | — |
 | Mesh thickness | about 0.002 in = 0.051 mm | Samantha, relayed 2026-12-15; calipers, hesitant; data sheet to follow | 0.78 mm porous layer, about 15 times too thick (its resistance is folded into the stick permeability) |
 | Pressure drop | dp = 164.23 U Pa (R² 0.998), 0-0.25 m/s | `fully_packed_2026-12-01/` | — |
-| Bead permeability alpha | 3.5-4.2e-10 m² (1D slab estimate) | derived 2026-12-07 | 3.85e-10 m² in the 2026-12-14 production runs; recalibrated for the arcs shape to 2.98e-10 m² (single-sheet CFD 25.4 Pa vs 32.8 Pa, linear rescale; job 4117762/4117763) |
+| Bead permeability alpha | 3.5-4.2e-10 m² (1D slab estimate) | derived 2026-12-07 | 3.85e-10 m² in the 2026-12-14 production runs; recalibrated for the arcs shape to 2.98e-10 m² (single-sheet CFD 25.4 Pa vs 32.8 Pa, linear rescale; job 4117762/4117763). With sticks thinning onto the measured 0.076 mm edge (2026-12-22, 4741966/4741967): 18.2 Pa, linear rescale about 2.1e-10 m², verification pending |
 | Sheet spacing in a stack | not specified | — | 10 mm, provisional |
 | Yellow mount dimensions | unknown | Samantha, relayed 2026-12-15: the jig in the picture is an old set-up; measurement of the current one promised for the next day | — |
 
