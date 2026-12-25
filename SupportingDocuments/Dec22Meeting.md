@@ -21,6 +21,8 @@
 - **"Don't change anything with the set-up":** the advisor suggested that, since the seal is so small, the sticks can simply be fused together and the seal walls removed. Leonardo thinks he may have read the measured seal **thickness** (0.076 mm through the sheet) as the seal **width**. The seal is 2 mm wide in the sheet plane (confirmed 2026-11-06), so fusing the sticks would remove a 2 mm solid band between neighbouring sticks, not a 0.076 mm one. To be clarified with the advisor before the geometry changes.
 - **First case for the new scalars:** the single-sheet three-stick close-up (540x75x75, about 2 h per run), not the four-sheet stack.
 
+- **Decision (Leonardo, 2026-12-25):** keep the 0.74 mm seal walls and arcs sticks (`input.meas.arcs.*`, alpha* 2.978e-8 from the 2026-12-14 linear rescale, not verified) for now, as the set-up for developing and testing the CO2 model; the seal can be revisited later.
+
 ## Interpretation and status (2026-12-25)
 
 1. **New transported fields:** CO2 mass fraction in the gas, adsorbed CO2 on the sorbent (a non-advected loading inside the sticks), water-vapour mass fraction, and temperature (energy equation).

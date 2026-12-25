@@ -12,7 +12,7 @@ Each value with where it came from and what the CFD uses now. "Provisional" mean
 | Sticks per sheet | 8 | Reported 2026-11-05 | 3 per sheet (across-flow close-up), periodic |
 | Stick pitch | 12.5 mm | Reported 2026-11-05 | 12.5 mm |
 | Seal width | 2 mm | Confirmed 2026-11-06 | 2 mm |
-| Seal thickness (through sheet) | about 0.003 in = 0.076 mm | Samantha, relayed 2026-12-15; calipers, approximate ("so flat I do not have a great way to measure them") | 0.74 mm in all runs to date, about 10 times too thick; the measured value is half a cell (dy 0.156 mm) in the four-sheet runs. From the 2026-12-21 recalibration (`input.meas.thinedge.*`) the sticks thin onto a 0.076 mm edge, but the seal walls stay 0.74 mm (thinnest wall the close-up grid keeps); representation pending the CFD advisor |
+| Seal thickness (through sheet) | about 0.003 in = 0.076 mm | Samantha, relayed 2026-12-15; calipers, approximate ("so flat I do not have a great way to measure them") | 0.74 mm in all runs to date, about 10 times too thick; the measured value is half a cell (dy 0.156 mm) in the four-sheet runs. A thin-edge variant (sticks onto a 0.076 mm edge, `input.meas.thinedge.*`, 2026-12-21) is on hold: the CO2 model is developed on the 0.74 mm geometry (user decision 2026-12-25) |
 | Seal airtight? | unknown | Asked 2026-11; not answered | solid wall, provisional |
 | Stick max thickness | 3.81 mm (0.150 in) | Ramesh, calipers, 2026-12-07; repeated by Samantha, relayed 2026-12-15 | 3.81 mm |
 | Thickness near seal | about 3.175 mm (0.125 in) "nearer to seals" | Ramesh 2026-12-07; repeated by Samantha, relayed 2026-12-15; distance from seal still not given | arcs close onto the seal; reads 3.175 mm about 2.9 mm from it |
@@ -23,7 +23,7 @@ Each value with where it came from and what the CFD uses now. "Provisional" mean
 | Mesh on packed packet | CMS25 | Samantha, relayed 2026-12-15 ("Filled packets are the CMS25 mesh") | — |
 | Mesh thickness | about 0.002 in = 0.051 mm | Samantha, relayed 2026-12-15; calipers, hesitant; data sheet to follow | 0.78 mm porous layer, about 15 times too thick (its resistance is folded into the stick permeability) |
 | Pressure drop | dp = 164.23 U Pa (R² 0.998), 0-0.25 m/s | `fully_packed_2026-12-01/` | — |
-| Bead permeability alpha | 3.5-4.2e-10 m² (1D slab estimate) | derived 2026-12-07 | 3.85e-10 m² in the 2026-12-14 production runs; recalibrated for the arcs shape to 2.98e-10 m² (single-sheet CFD 25.4 Pa vs 32.8 Pa, linear rescale; job 4117762/4117763). With sticks thinning onto the measured 0.076 mm edge (2026-12-22, 4741966/4741967): 18.2 Pa, linear rescale about 2.1e-10 m², verification pending |
+| Bead permeability alpha | 3.5-4.2e-10 m² (1D slab estimate) | derived 2026-12-07 | 3.85e-10 m² in the 2026-12-14 production runs; recalibrated for the arcs shape to 2.98e-10 m² (single-sheet CFD 25.4 Pa vs 32.8 Pa, linear rescale; job 4117762/4117763). With sticks thinning onto the measured 0.076 mm edge (2026-12-22, 4741966/4741967): 18.2 Pa, linear rescale about 2.1e-10 m², on hold (2026-12-25) |
 | Sheet spacing in a stack | not specified | — | 10 mm, provisional |
 | Yellow mount dimensions | unknown | Samantha, relayed 2026-12-15: the jig in the picture is an old set-up; measurement of the current one promised for the next day | — |
 
