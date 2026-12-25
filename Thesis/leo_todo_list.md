@@ -204,5 +204,6 @@ Based on the meeting with Justin Flory and Marcus Herrmann.
 ## Waiting on others
 
 - **Samantha/Justin/experimental team:** planned `0.3 g` and fully packed thicknesses; seal airtightness; paired defined-aperture empty/filled measurements; empty-stick and fully packed runs; maximum controllable humidity; the missing spreadsheet and holder drawing; test-section and pressure-tap geometry; air properties; uncertainty/repeats; and velocity definition. Configurations with flow along normally mounted packets come later.
+- **Justin (asked 2026-12-25):** which sorption model to use for A501 (placeholder: Lopez-Marques et al. 2026 / Guzzo et al. 2025; temperature dependence for resin beads).
 - **Justin (possible):** small wind-tunnel experiment on the box of beads for system-level validation.
 - **Sherry:** follow-up note to be sent.

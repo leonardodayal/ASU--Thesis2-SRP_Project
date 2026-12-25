@@ -29,6 +29,8 @@ Each value with where it came from and what the CFD uses now. "Provisional" mean
 
 Questions sent 2026-12-14 (to Samantha and Ramesh): what the 5 g covers, bead density, seal thickness, which mesh and its thickness, yellow mount dimensions. Still unasked: how far from the seal the 3.175 mm reading was taken. Answered by Samantha (relayed 2026-12-15): packet mass, seal thickness, mesh and its thickness; bead density and mount dimensions still to come.
 
+Question sent 2026-12-25 (to Justin, by Leonardo): which CO2 sorption model to use for A501. Proposed placeholder: the Lopez-Marques et al. (ES&T 2026) and Guzzo, Wade & Schulze (CEJ 2025) models cited in his ES&T 2026 paper; asked whether anything better covers temperature dependence for resin beads, and whether he prefers another model or data. Awaiting reply.
+
 Questions added 2026-12-21, not yet sent (the user will first raise them at the next advisor meeting, which decides whether air conditions and CO2 tests enter the model):
 - **Air conditions during the 2026-12-01 fully packed runs:** tunnel air temperature, relative humidity and barometric pressure. The 32.8 Pa calibration absorbs whatever viscosity applied that day (20 to 45 °C changes air viscosity by about 7%).
 - **Bead ionic form of the 5 g packets:** the 2026-11-05 packets held unexchanged chloride-form A501P. Chloride-form quaternary-ammonium resin is reported to sorb no CO2 (`reports/Moisture swing sorbent kinetics models.md`), so any CO2 test needs beads exchanged to bicarbonate (or hydroxide) form. Irrelevant for pressure drop.
