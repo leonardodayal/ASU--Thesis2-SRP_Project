@@ -1,6 +1,6 @@
 # CO2 sorption scalars on the single-sheet close-up: design
 
-Date: 2026-12-25. Status: draft for Leo's approval.
+Date: 2026-12-25. Status: draft for Leo's approval (revised after the builder check: half-loaded start, run order, alpha tolerance).
 
 ## Intent and why
 
@@ -29,9 +29,11 @@ starved while the surfaces load.
 4. Two runs:
    - **Slow (real-time) run to 4 s** (Leo, 2026-12-25): bead clock not sped
      up. Reports how much CO2 the three sticks take up in the first 4 s and
-     the starting uptake rate. It is also the check on run 2.
-   - **Loading run with a sped-up bead clock**: follows loading over 80 min
-     of physical time (the length of Justin's Fig. 3 uptake curve).
+     the starting uptake rate. It resolves the start-up, when the gas inside
+     the sticks is first drawn down, in real time.
+   - **Loading run with a sped-up bead clock**, started from the slow run's
+     4 s state: follows loading to 80 min of physical time (the length of
+     Justin's Fig. 3 uptake curve).
 5. Outputs in physical units: CO2 taken up (mg and mmol, and mmol/g), uptake
    rate, outlet-average CO2 (ppm), capture fraction, field slices of CO2,
    loading and temperature.
@@ -118,9 +120,15 @@ state this in the thesis.
 From `reports/Moisture swing sorbent kinetics models.md`, "Recommended model":
 
 - Partial pressures: `p_i = Y_i (M_air / M_i) P_abs` with `P_abs` constant.
-- CO2 equilibrium: Kaneko theta isotherm, `theta = q_CO2/[A]`, with
-  `K_eff(T, q_H2O) = K_ref (q_H2O/q_H2O,ref)^(-n) exp[(dH/R)(1/T - 1/T_ref)]`,
-  using the current water loading.
+- CO2 equilibrium: Kaneko theta isotherm (carbonate-referenced; Leo,
+  2026-12-25, because humid regeneration leaves the resin as carbonate,
+  theta = 1/2, not empty):
+  `theta = (K_eff p_CO2/4) [sqrt(1 + 4/(K_eff p_CO2)) - 1] + 1/2`,
+  `theta = q_CO2/[A]`, between 1/2 (all carbonate) and 1 (all bicarbonate),
+  with `K_eff(T, q_H2O) = K_ref (q_H2O/q_H2O,ref)^(-n) exp[(dH/R)(1/T - 1/T_ref)]`
+  using the current water loading. K_ref and n are the consistent Kaneko-basis
+  pair from Guzzo, Wade & Schulze (CEJ 2025, Fiban A1); the n of about 3 belongs
+  to the IEC-capped form and is not used.
 - Water equilibrium: GAB in local RH and T.
 - Rates: LDF per species, k switched by direction (uptake vs release).
 - Exact exponential update of q each step; the gas loses exactly the moles the
@@ -130,11 +138,20 @@ From `reports/Moisture swing sorbent kinetics models.md`, "Recommended model":
   point that takes local `(p_CO2, p_H2O, T, q_CO2, q_H2O, dt)` and returns new
   loadings and the heat released. Nothing else in the code knows the model.
 
-Provisional parameters (from the report table): [A] 2.0 mmol/g; K_ref 3 1/Pa
-at 25 C and 15% RH; n = 3; affinity dH about -31 kJ/mol; GAB Fiban A1 (q_m
+Provisional parameters (from the report): [A] 2.0 mmol/g; K_ref 7.1 1/Pa at
+25 C and 15% RH (q_H2O,ref = GAB loading at 15% RH, 25 C); n = 5.4; affinity
+dH about -31 kJ/mol; GAB Fiban A1 (q_m
 6.1 mmol/g, b 8.2, k 0.76); k_CO2 5.1e-4 / 4.0e-4 1/s (uptake/release);
-k_H2O 1.4e-3 / 4.5e-4 1/s (drying/wetting); water sorption heat about
-50 kJ/mol; bed density 210 kg/m3 dry.
+k_H2O 1.4e-3 / 4.5e-4 1/s (drying/wetting), not rescaled for bead size
+(the rates are for 640-800 um IRA900; A501 is 420-1,200 um, so the
+(R_ref/R)^2 correction is unknown and the rates stay provisional); water
+sorption heat about 50 kJ/mol; bed density 210 kg/m3 dry.
+
+At 420 ppm and 15% RH these give theta of about 0.998 at equilibrium, so the
+placeholder can take up at most about 1.0 mmol/g. Justin measured 0.43-0.5
+mmol/g (Fig. 3), so the placeholder probably over-predicts final loading by
+about 2 times. That is expected from analogue parameters and is a
+calibration target, not a reason to change the structure.
 
 ### Speed-up factor F
 
@@ -144,6 +161,12 @@ k_H2O 1.4e-3 / 4.5e-4 1/s (drying/wetting); water sorption heat about
   loading is `t_phys = F t_sim`.
 - Gas-side storage and transport are not scaled.
 - F = 1 is the slow run. Production F = 100; check run F = 50.
+- Start-up: inside the sticks the sink (`rho_b k [A]`, about 0.2 mol/m3/s)
+  can empty the local gas CO2 (about 0.017 mol/m3) in under 0.1 s, while
+  diffusion refills it over about 1 s. With unscaled gas and a sped-up bead
+  clock, that start-up would be stretched to F times its real length. So the
+  sped-up runs restart from the slow run's 4 s state (gas fields and
+  loadings), and the start-up is computed only in real time.
 - Valid while gas diffusion into the stick core (about 1 s for a 1.9 mm half
   thickness) stays well below the sped-up bead times (1/(F k): about 20 s for
   CO2, 7 s for drying at F = 100).
@@ -151,10 +174,15 @@ k_H2O 1.4e-3 / 4.5e-4 1/s (drying/wetting); water sorption heat about
 ### Runs
 
 1. Flow run at alpha* 2.978e-8 plus control (verification + checkpoint).
-2. Slow run: F = 1 to 4 s physical (t* = 8, about 6,000 scalar steps).
-3. Loading run: F = 100 to 80 min physical (t_sim = 48 s, t* = 96, about
-   70,000 scalar steps).
-4. Check run: F = 50, same physical end time, or long enough to compare.
+   Acceptance: net drop within 5% of 32.8 Pa (p* 681.1). If it misses, the
+   sorption work still goes ahead on this flow field (it is a set-up to test
+   the CO2 design; Leo, 2026-12-25) and the miss is recorded; alpha is refitted
+   later. Submitted 2026-12-25 as `5129927`.
+2. Slow run: F = 1 from the frozen flow to 4 s physical (t* = 8, about 6,000
+   scalar steps). Writes its final state (gas fields and loadings).
+3. Loading run: F = 100 from the slow run's 4 s state to 80 min physical
+   (t_sim about 48 s, t* about 96, about 70,000 scalar steps).
+4. Check run: F = 50 from the same 4 s state, to at least 20 min physical.
 
 ### Acceptance checks
 
@@ -163,19 +191,21 @@ k_H2O 1.4e-3 / 4.5e-4 1/s (drying/wetting); water sorption heat about
 - Passive limit: bed density 0 gives uniform inlet CO2 everywhere.
 - 0D check: a single cell with fixed gas reproduces the analytic LDF curve.
 - Speed-up check: F = 50 and F = 100 uptake curves in physical time agree
-  within 2% after the first minute.
-- Slow-run check: the F = 100 run's uptake rate early on (physical time
-  scaled) matches the slow run's rate at 2-4 s within 5%.
-- Scalar CFL respected; loadings stay within [0, [A]].
+  within 2% over the overlap.
+- Hand-over check: the F = 100 uptake rate just after the restart matches the
+  slow run's rate at 4 s within 5%.
+- Scalar CFL respected; q_CO2 stays within [[A]/2, [A]] and q_H2O >= 0.
 
 ## Calls made in this design (Leo to check)
 
 1. Constant inlet: 420 ppm CO2, 25 C, 15% RH (Justin's Fig. 3 conditions),
    `P_abs` = 101.325 kPa. Tempe is about 97 kPa; Samantha was asked about
    tunnel conditions.
-2. Initial bead state: CO2-free and in equilibrium with inlet humidity
-   ("regenerated and already dried"). This isolates CO2 uptake. A wet start,
-   which would reproduce the 30-min drying lag in Fig. 3, is a second case.
+2. Initial bead state: half loaded, q_CO2 = [A]/2 = 1.0 mmol/g (all
+   carbonate, as after humid regeneration; Leo, 2026-12-25), with q_H2O in
+   equilibrium with inlet humidity ("regenerated and already dried"). This
+   isolates CO2 uptake. A wet start, which would reproduce the 30-min drying
+   lag in Fig. 3, is a second case.
 3. Initial gas: inlet values everywhere.
 4. Stick void fraction 0.4, Bruggeman effective diffusivity `eps^1.5 D`.
 5. Gas storage inside sticks not weighted by void fraction (gas storage only
@@ -184,6 +214,7 @@ k_H2O 1.4e-3 / 4.5e-4 1/s (drying/wetting); water sorption heat about
    CFD resolves only the stick-scale gas transport.
 7. One temperature field (local thermal equilibrium between gas and beads).
 8. F = 100 production, F = 50 check.
+9. Rates not rescaled for bead size (see parameters).
 
 ## Left to the builder
 
@@ -197,8 +228,10 @@ k_H2O 1.4e-3 / 4.5e-4 1/s (drying/wetting); water sorption heat about
 
 ## Rough sense of the 4 s result
 
-At the placeholder values the three sticks (about 3.3e-6 m3 of bed) take up
-at most about 3e-7 mol/s per mol/kg of equilibrium loading. Over 4 s that is
-of the order of 1 umol (tens of micrograms), about 0.1% of capacity, while
+At the placeholder values the three sticks (about 3.3e-6 m3 of bed, about
+0.7 g dry) take up at most about 3.5e-7 mol/s from a half-loaded start (LDF
+driving force about 1 mmol/g), less once the stick cores run short of CO2.
+Over 4 s that is of the order of 1 umol (tens of micrograms), about 0.2% of
+the remaining capacity, while
 about 5e-6 mol/s of CO2 flows through the domain. The slow run gives the
 starting rate and where the cores starve; the loading curve needs run 3.
